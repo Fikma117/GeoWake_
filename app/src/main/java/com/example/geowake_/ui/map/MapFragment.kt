@@ -11,6 +11,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.setFragmentResult
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
+import com.example.geowake_.BuildConfig
 import com.example.geowake_.R
 import com.example.geowake_.databinding.FragmentMapBinding
 import com.example.geowake_.ui.alarm.PlaceSearchHelper
@@ -38,9 +39,9 @@ class MapFragment : Fragment(R.layout.fragment_map) {
         super.onCreate(savedInstanceState)
         val context = requireContext()
         Configuration.getInstance().apply {
-            userAgentValue = context.packageName
+            userAgentValue = "GeoWake/${BuildConfig.VERSION_NAME} (+https://github.com/Fikma117/GeoWake_)"
             osmdroidBasePath = File(context.cacheDir, "osm")
-            osmdroidTileCache = File(osmdroidBasePath, "tiles")
+            osmdroidTileCache = File(osmdroidBasePath, "street-tiles")
         }
     }
 
