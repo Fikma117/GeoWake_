@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp"
+    android:height="48dp"
+    android:viewportWidth="36"
+    android:viewportHeight="48">
+    <!-- Булавка выбранного места -->
+    <path
+        android:fillColor="#FFB4F531"
+        android:pathData="M18,2C10.27,2 4,8.27 4,16c0,10.5 14,30 14,30s14,-19.5 14,-30C32,8.27 25.73,2 18,2z" />
+    <path
+        android:fillColor="#FF0E1013"
+        android:pathData="M18,10.5m-5.5,0a5.5,5.5 0,1 1,11 0a5.5,5.5 0,1 1,-11 0" />
+</vector>

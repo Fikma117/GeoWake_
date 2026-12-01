@@ -1,0 +1,39 @@
+<resources>
+    <string name="app_name">GeoWake</string>
+    
+    <!-- MainActivity -->
+    <string name="main_check_build">Выбрать место</string>
+    <string name="main_build_ok">Каркас GeoWake собран</string>
+    
+    <!-- MapFragment -->
+    <string name="map_title">Выберите место</string>
+    <string name="map_close">Закрыть</string>
+    <string name="map_search_hint">Адрес или название места</string>
+    <string name="map_search">Найти</string>
+    <string name="map_mode_search">Поиск</string>
+    <string name="map_mode_map">На карте</string>
+    <string name="map_hint_long_press">Удерживайте точку на карте, чтобы выбрать место</string>
+    <string name="map_my_location">Моё местоположение</string>
+    <string name="map_confirm">Выбрать место</string>
+    <string name="map_retry">Повторить</string>
+    
+    <!-- Радиус -->
+    <string name="map_radius_100">100 м</string>
+    <string name="map_radius_500">500 м</string>
+    <string name="map_radius_1000">1 км</string>
+    <string name="map_radius_meters">%d м</string>
+    
+    <!-- Ошибки -->
+    <string name="map_error_title">Ошибка</string>
+    <string name="map_error_no_key_title">Ключ MapKit не настроен</string>
+    <string name="map_error_no_key_message">Добавьте ключ MAPKIT_API_KEY в local.properties</string>
+    <string name="map_error_location_permission">Для определения местоположения нужны разрешения. Место можно выбрать вручную</string>
+    <string name="map_error_no_place_selected">Сначала выберите место на карте</string>
+    <string name="map_search_not_implemented">Поиск временно недоступен</string>
+    <string name="map_search_empty">Ничего не найдено. Уточните запрос</string>
+    <string name="map_search_error">Не удалось выполнить поиск. Проверьте подключение к интернету</string>
+    <string name="map_location_pending">Определяем ваше местоположение…</string>
+    
+    <!-- Результат выбора места -->
+    <string name="main_selected_place">Выбрано место: %1$.6f, %2$.6f (радиус: %3$d м)</string>
+</resources>
