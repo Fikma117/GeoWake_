@@ -47,8 +47,8 @@ object PlacePickerContract {
 
     /** Распаковка аргументов из Bundle */
     fun bundleToArgs(bundle: Bundle): Args = Args(
-        lat = bundle.getDouble(KEY_LAT).takeIf { it != 0.0 },
-        lon = bundle.getDouble(KEY_LON).takeIf { it != 0.0 },
+        lat = bundle.getDouble(KEY_LAT).takeIf { bundle.containsKey(KEY_LAT) },
+        lon = bundle.getDouble(KEY_LON).takeIf { bundle.containsKey(KEY_LON) },
         radius = bundle.getInt(KEY_RADIUS, 500),
         addressHint = bundle.getString(KEY_ADDRESS_HINT),
         placeName = bundle.getString(KEY_PLACE_NAME)

@@ -31,9 +31,26 @@ class AlarmListFragment : Fragment() {
 
     private val adapter = AlarmAdapter(
         onOpen = { alarm -> openEditor(alarm.id) },
-        onToggle = { alarm, active -> viewModel.setActive(alarm, active) },
+        onToggle = ::toggleAlarm,
         onDelete = { alarm -> confirmDelete(alarm) }
     )
+
+    private var pendingAlarmId: Long? = null
+    private val locationPermission = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) {
+        val alarm = latestAlarms.find { it.id == pendingAlarmId }
+        pendingAlarmId = null
+        if (it[android.Manifest.permission.ACCESS_FINE_LOCATION] == true && alarm != null) viewModel.setActive(alarm, true)
+        else Toast.makeText(requireContext(), R.string.geo_permission_required, Toast.LENGTH_LONG).show()
+    }
+
+    private fun toggleAlarm(alarm: AlarmEntity, active: Boolean) {
+        if (active && alarm.scheduleType == ScheduleType.GEO &&
+            androidx.core.content.ContextCompat.checkSelfPermission(requireContext(), android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            adapter.notifyItemChanged(adapter.currentList.indexOfFirst { it.id == alarm.id })
+            pendingAlarmId = alarm.id
+            locationPermission.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+        } else viewModel.setActive(alarm, active)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
