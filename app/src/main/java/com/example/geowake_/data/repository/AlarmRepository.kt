@@ -18,6 +18,10 @@ class AlarmRepository(private val alarmDao: AlarmDao) {
 
     suspend fun getById(id: Long): AlarmEntity? = alarmDao.getByIdOnce(id)
 
+    suspend fun getAllOnce(): List<AlarmEntity> = alarmDao.getAllOnce()
+
+    suspend fun getActiveOnce(): List<AlarmEntity> = alarmDao.getActiveOnce()
+
     suspend fun insert(alarm: AlarmEntity): Long = alarmDao.insert(alarm)
 
     suspend fun update(alarm: AlarmEntity) = alarmDao.update(alarm)

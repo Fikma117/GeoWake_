@@ -1,0 +1,79 @@
+package com.example.geowake_.alarm
+
+import com.geowake.data.entity.AlarmEntity
+import com.geowake.data.entity.ScheduleType
+import com.geowake.data.entity.TimeMode
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/**
+ * Расчёт следующего срабатывания временного будильника.
+ * Геозоны планируются не AlarmManager'ом, а [GeofenceService].
+ */
+object AlarmTimeCalculator {
+
+    fun nextTriggerAt(alarm: AlarmEntity, now: Long = System.currentTimeMillis()): Long? {
+        if (!alarm.isActive || alarm.scheduleType != ScheduleType.TIME) return null
+
+        if (alarm.timeMode == TimeMode.RELATIVE) {
+            val at = alarm.triggerAtMillis ?: return null
+            return at.takeIf { it > now + 1_000L }
+        }
+
+        val minutes = alarm.fixedTimeMinutes ?: return null
+        val zone = ZoneId.systemDefault()
+        val nowDateTime = Instant.ofEpochMilli(now).atZone(zone)
+        val days = alarm.daysOfWeek.toSet()
+        val hour = (minutes / 60).coerceIn(0, 23)
+        val minute = (minutes % 60).coerceIn(0, 59)
+
+        val maxOffset = if (days.isEmpty()) 1 else 7
+        for (dayOffset in 0..maxOffset) {
+            val date = nowDateTime.toLocalDate().plusDays(dayOffset.toLong())
+            if (days.isNotEmpty() && date.dayOfWeek.value !in days) continue
+
+            val candidate = date
+                .atTime(LocalTime.of(hour, minute))
+                .atZone(zone)
+                .toInstant()
+                .toEpochMilli()
+
+            if (candidate > now + 1_000L) return candidate
+        }
+        return null
+    }
+
+    /** Однократный будильник (после срабатывания выключается сам). */
+    fun isOneTime(alarm: AlarmEntity): Boolean =
+        alarm.scheduleType == ScheduleType.TIME &&
+            (alarm.timeMode == TimeMode.RELATIVE || alarm.daysOfWeek.isEmpty())
+
+    /** Попадает ли текущий момент в разрешённые дни недели. */
+    fun isDayAllowed(alarm: AlarmEntity, now: Long = System.currentTimeMillis()): Boolean {
+        if (alarm.daysOfWeek.isEmpty()) return true
+        val date: LocalDate = Instant.ofEpochMilli(now)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
+        return date.dayOfWeek.value in alarm.daysOfWeek
+    }
+
+    /** Окно активности геозоны; поддерживает окно через полночь. */
+    fun isInTimeWindow(alarm: AlarmEntity, now: Long = System.currentTimeMillis()): Boolean {
+        val start = alarm.timeWindowStart ?: return true
+        val end = alarm.timeWindowEnd ?: return true
+        if (start == end) return true
+
+        val time = Instant.ofEpochMilli(now)
+            .atZone(ZoneId.systemDefault())
+            .toLocalTime()
+        val currentMinutes = time.hour * 60 + time.minute
+
+        return if (start < end) {
+            currentMinutes in start..end
+        } else {
+            currentMinutes >= start || currentMinutes <= end
+        }
+    }
+}

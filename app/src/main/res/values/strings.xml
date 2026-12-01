@@ -1,10 +1,161 @@
 <resources>
     <string name="app_name">GeoWake</string>
-    
-    <!-- MainActivity -->
-    <string name="main_check_build">Выбрать место</string>
-    <string name="main_build_ok">Каркас GeoWake собран</string>
-    
+
+    <!-- Общее -->
+    <string name="alarm_save">Сохранить</string>
+    <string name="alarm_cancel">Отмена</string>
+    <string name="alarm_delete">Удалить</string>
+    <string name="alarm_stop">Стоп</string>
+    <string name="alarm_snooze">Отложить</string>
+    <string name="alarm_enabled">Включён</string>
+    <string name="alarm_disabled">Выключен</string>
+
+    <!-- Главный экран: список будильников -->
+    <string name="alarm_list_title">Будильники</string>
+    <string name="alarm_list_subtitle">По месту и времени</string>
+    <string name="alarm_list_empty_title">Пока нет будильников</string>
+    <string name="alarm_list_empty_text">Создайте будильник по месту или точному времени. Всё хранится только на этом устройстве.</string>
+    <string name="alarm_list_create">Новый будильник</string>
+    <string name="alarm_list_create_short">Создать</string>
+    <string name="alarm_list_templates">Шаблоны</string>
+    <string name="alarm_list_delete_title">Удалить будильник?</string>
+    <string name="alarm_list_delete_text">«%1$s» будет удалён без возможности восстановления.</string>
+    <string name="alarm_deleted">Будильник удалён</string>
+    <string name="alarm_saved">Будильник сохранён</string>
+    <string name="alarm_toggle_failed">Не удалось изменить будильник</string>
+    <string name="alarm_exact_permission_title">Точные будильники ограничены</string>
+    <string name="alarm_exact_permission_text">Разрешите приложению точные будильники, иначе срабатывание может сдвигаться на несколько минут.</string>
+    <string name="alarm_exact_permission_open">Открыть настройки</string>
+    <string name="alarm_notification_permission_text">Разрешите уведомления, чтобы видеть и останавливать будильники.</string>
+
+    <!-- Шаблоны -->
+    <string name="alarm_templates_title">Шаблоны будильников</string>
+    <string name="alarm_templates_empty">Шаблонов пока нет. Сохраните готовый будильник как шаблон.</string>
+    <string name="alarm_template_apply">Использовать</string>
+    <string name="alarm_template_delete">Удалить шаблон</string>
+    <string name="alarm_template_saved">Шаблон «%1$s» сохранён</string>
+    <string name="alarm_template_name">Название шаблона</string>
+    <string name="alarm_template_save">Сохранить как шаблон</string>
+    <string name="alarm_template_applied">Шаблон применён</string>
+
+    <!-- Редактор будильника -->
+    <string name="editor_title_new">Новый будильник</string>
+    <string name="editor_title_edit">Изменить будильник</string>
+    <string name="editor_section_what">Что напомнить</string>
+    <string name="editor_title_hint">Название</string>
+    <string name="editor_description_hint">Текст напоминания</string>
+    <string name="editor_section_when">Когда</string>
+    <string name="editor_schedule_geo">По месту</string>
+    <string name="editor_schedule_time">По времени</string>
+    <string name="editor_trigger_enter">При входе</string>
+    <string name="editor_trigger_exit">При выходе</string>
+    <string name="editor_time_exact">Точное время</string>
+    <string name="editor_time_relative">Через…</string>
+    <string name="editor_time_pick">Выбрать время</string>
+    <string name="editor_relative_minutes_hint">Минут</string>
+    <string name="editor_days_title">Дни недели</string>
+    <string name="editor_days_every">Каждый день</string>
+    <string name="editor_days_workdays">Будни</string>
+    <string name="editor_days_weekend">Выходные</string>
+    <string name="editor_days_once">Однократно</string>
+    <string name="editor_section_place">Место</string>
+    <string name="editor_place_hint">Адрес или название места</string>
+    <string name="editor_place_search">Найти</string>
+    <string name="editor_place_pick_map">Выбрать на карте</string>
+    <string name="editor_place_selected">Координаты: %1$.5f, %2$.5f</string>
+    <string name="editor_place_not_selected">Место не выбрано</string>
+    <string name="editor_radius">Радиус зоны</string>
+    <string name="editor_section_how">Как сработать</string>
+    <string name="editor_type_alarm">Будильник</string>
+    <string name="editor_type_reminder">Напоминание</string>
+    <string name="editor_sound">Звук</string>
+    <string name="editor_sound_pick">Выбрать мелодию</string>
+    <string name="editor_sound_default">По умолчанию</string>
+    <string name="editor_vibrate">Вибрация</string>
+    <string name="editor_section_repeat">Предупредить заранее</string>
+    <string name="editor_repeat_hint">Отметьте, за сколько минут напомнить до срабатывания</string>
+    <string name="editor_repeat_1">1 мин</string>
+    <string name="editor_repeat_2">2 мин</string>
+    <string name="editor_repeat_3">3 мин</string>
+    <string name="editor_repeat_5">5 мин</string>
+    <string name="editor_repeat_10">10 мин</string>
+    <string name="editor_repeat_15">15 мин</string>
+    <string name="editor_repeat_30">30 мин</string>
+    <string name="editor_repeat_60">1 час</string>
+    <string name="editor_snooze">Повтор после «Отложить»</string>
+    <string name="editor_snooze_hint">Минут</string>
+    <string name="editor_section_window">Окно активности</string>
+    <string name="editor_window_hint">Для геозон можно ограничить время, когда будильник активен</string>
+    <string name="editor_window_start">С</string>
+    <string name="editor_window_end">До</string>
+    <string name="editor_window_off">Весь день</string>
+    <string name="editor_headphones_note">Если подключены наушники, звук пойдёт в них. Без наушников используется громкий поток будильника.</string>
+    <string name="editor_delete">Удалить будильник</string>
+    <string name="editor_place_required">Выберите место на карте или найдите адрес</string>
+    <string name="editor_title_required">Введите название</string>
+    <string name="editor_relative_required">Укажите количество минут</string>
+    <string name="editor_time_required">Выберите время</string>
+    <string name="editor_relative_preset_5">5 мин</string>
+    <string name="editor_relative_preset_10">10 мин</string>
+    <string name="editor_relative_preset_15">15 мин</string>
+    <string name="editor_relative_preset_30">30 мин</string>
+    <string name="editor_relative_preset_60">1 час</string>
+    <string name="editor_relative_preset_120">2 часа</string>
+    <string name="editor_searching">Ищем…</string>
+    <string name="editor_search_failed">Не удалось найти адрес</string>
+    <string name="editor_sound_selected">Мелодия выбрана</string>
+    <string name="editor_template_default">Мой шаблон</string>
+    <string name="editor_time_window_from">С %1$s</string>
+    <string name="editor_time_window_to">До %1$s</string>
+
+    <!-- Тексты карточек и уведомлений -->
+    <string name="alarm_time_at">В %1$s</string>
+    <string name="alarm_relative_at">Через %1$s</string>
+    <string name="alarm_relative_never">Время не задано</string>
+    <string name="alarm_geo_with_radius">%1$s · радиус %2$d м</string>
+    <string name="alarm_geo_enter">При входе</string>
+    <string name="alarm_geo_exit">При выходе</string>
+    <string name="alarm_days_once">Однократно</string>
+    <string name="alarm_days_every_day">Каждый день</string>
+    <string name="alarm_days_weekdays">Будни</string>
+    <string name="alarm_days_weekends">Выходные</string>
+    <string name="alarm_repeats">Заранее: за %1$s мин</string>
+    <string name="alarm_type_alarm">Будильник</string>
+    <string name="alarm_type_reminder">Напоминание</string>
+    <string name="alarm_sound_standard">Стандартный</string>
+    <string name="alarm_sound_driver">Громкий</string>
+    <string name="alarm_sound_gentle">Мягкий</string>
+    <string name="alarm_inactive">Выключен</string>
+    <string name="alarm_next_at">Следующее: %1$s</string>
+    <string name="alarm_place_unknown">Место не выбрано</string>
+    <string name="alarm_pre_title">Через %1$d мин: %2$s</string>
+
+    <!-- Уведомления и сервисы -->
+    <string name="notification_channel_alarm">Будильники</string>
+    <string name="notification_channel_alarm_desc">Звонок будильника</string>
+    <string name="notification_channel_pre">Ранние напоминания</string>
+    <string name="notification_channel_pre_desc">Предупреждения за несколько минут до срабатывания</string>
+    <string name="notification_channel_geo">Геозоны</string>
+    <string name="notification_channel_geo_desc">Слежение за местоположением</string>
+    <string name="notification_geo_title">GeoWake следит за зонами</string>
+    <string name="geo_notification_starting">Запуск слежения…</string>
+    <string name="geo_notification_no_permission">Нет разрешения на геолокацию</string>
+    <string name="geo_notification_no_provider">Геолокация выключена</string>
+    <string name="geo_notification_none">Нет активных геозон</string>
+    <plurals name="geo_notification_count">
+        <item quantity="one">Слежу за %1$d зоной</item>
+        <item quantity="few">Слежу за %1$d зонами</item>
+        <item quantity="many">Слежу за %1$d зонами</item>
+        <item quantity="other">Слежу за %1$d зонами</item>
+    </plurals>
+
+    <!-- Экран звонка -->
+    <string name="ringing_title">Будильник</string>
+    <string name="ringing_stop">Остановить</string>
+    <string name="ringing_snooze">Отложить на %1$d мин</string>
+    <string name="ringing_place">Место: %1$s</string>
+    <string name="ringing_snoozed">Отложено на %1$d мин</string>
+
     <!-- MapFragment -->
     <string name="map_title">Выберите место</string>
     <string name="map_close">Закрыть</string>
@@ -16,13 +167,13 @@
     <string name="map_my_location">Моё местоположение</string>
     <string name="map_confirm">Выбрать место</string>
     <string name="map_retry">Повторить</string>
-    
+
     <!-- Радиус -->
     <string name="map_radius_100">100 м</string>
     <string name="map_radius_500">500 м</string>
     <string name="map_radius_1000">1 км</string>
     <string name="map_radius_meters">%d м</string>
-    
+
     <!-- Ошибки -->
     <string name="map_error_title">Ошибка</string>
     <string name="map_error_no_key_title">Ключ MapKit не настроен</string>
@@ -33,7 +184,7 @@
     <string name="map_search_empty">Ничего не найдено. Уточните запрос</string>
     <string name="map_search_error">Не удалось выполнить поиск. Проверьте подключение к интернету</string>
     <string name="map_location_pending">Определяем ваше местоположение…</string>
-    
+
     <!-- Результат выбора места -->
     <string name="main_selected_place">Выбрано место: %1$.6f, %2$.6f (радиус: %3$d м)</string>
 </resources>

@@ -1,0 +1,141 @@
+package com.example.geowake_.ui.alarm
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.viewModelScope
+import com.example.geowake_.App
+import com.example.geowake_.R
+import com.geowake.data.entity.ScheduleType
+import com.geowake.data.entity.TimeMode
+import com.geowake.data.entity.TemplateEntity
+import com.geowake.data.template.AlarmTemplateMapper
+import kotlinx.coroutines.launch
+
+/** Состояние и операции экрана создания/изменения будильника. */
+class AlarmEditorViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application as App
+    private val repository = app.alarmRepository
+    private val templateRepository = app.templateRepository
+    private val scheduler = app.alarmScheduler
+
+    private val _draft = MutableLiveData(AlarmDraft())
+    val draft: LiveData<AlarmDraft> = _draft
+
+    private val _result = MutableLiveData<EditorResult?>()
+    val result: LiveData<EditorResult?> = _result
+
+    private var loaded = false
+
+    fun load(alarmId: Long, templateJson: String?) {
+        if (loaded) return
+        loaded = true
+
+        if (alarmId > 0L) {
+            viewModelScope.launch {
+                val entity = repository.getById(alarmId)
+                if (entity != null) {
+                    _draft.value = AlarmDraft.fromEntity(entity)
+                }
+            }
+            return
+        }
+
+        if (!templateJson.isNullOrBlank()) {
+            val entity = AlarmTemplateMapper.fromJson(templateJson)
+            if (entity != null) {
+                _draft.value = AlarmDraft.fromEntity(entity).copy(
+                    id = 0L,
+                    isActive = true,
+                    createdAt = System.currentTimeMillis()
+                )
+                _result.value = EditorResult.Message(
+                    app.getString(R.string.alarm_template_applied)
+                )
+            }
+        }
+    }
+
+    fun update(transform: (AlarmDraft) -> AlarmDraft) {
+        val current = _draft.value ?: AlarmDraft()
+        _draft.value = transform(current)
+    }
+
+    fun save() {
+        val draft = _draft.value ?: return
+        val validation = validate(draft)
+        if (validation != 0) {
+            _result.value = EditorResult.Message(app.getString(validation))
+            return
+        }
+
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val entity = draft.toEntity(now)
+            if (entity.id == 0L) {
+                val id = repository.insert(entity)
+                scheduler.rescheduleAll()
+                _result.value = EditorResult.Saved(id)
+            } else {
+                repository.update(entity)
+                scheduler.rescheduleAll()
+                _result.value = EditorResult.Saved(entity.id)
+            }
+        }
+    }
+
+    fun delete() {
+        val draft = _draft.value ?: return
+        if (draft.id == 0L) return
+
+        viewModelScope.launch {
+            val entity = repository.getById(draft.id)
+            if (entity != null) {
+                scheduler.cancel(entity)
+                repository.delete(entity)
+            }
+            scheduler.rescheduleAll()
+            _result.value = EditorResult.Deleted
+        }
+    }
+
+    fun saveAsTemplate(name: String) {
+        val draft = _draft.value ?: return
+        val cleanName = name.trim().ifBlank {
+            app.getString(R.string.editor_template_default)
+        }
+        val entity = draft.toEntity().copy(id = 0L)
+        val json = AlarmTemplateMapper.toJson(entity)
+
+        viewModelScope.launch {
+            templateRepository.insert(TemplateEntity(name = cleanName, dataJson = json))
+            _result.value = EditorResult.TemplateSaved(cleanName)
+        }
+    }
+
+    fun clearResult() {
+        _result.value = null
+    }
+
+    fun buildEntityForPreview(): com.geowake.data.entity.AlarmEntity =
+        (_draft.value ?: AlarmDraft()).toEntity()
+
+    private fun validate(draft: AlarmDraft): Int = when {
+        draft.title.isBlank() -> R.string.editor_title_required
+        draft.scheduleType == ScheduleType.GEO && !draft.hasPlace ->
+            R.string.editor_place_required
+        draft.scheduleType == ScheduleType.TIME &&
+            draft.timeMode == TimeMode.RELATIVE &&
+            draft.relativeMinutes <= 0 -> R.string.editor_relative_required
+        else -> 0
+    }
+
+    sealed class EditorResult {
+        data class Saved(val id: Long) : EditorResult()
+        object Deleted : EditorResult()
+        data class Message(val text: String) : EditorResult()
+        data class TemplateSaved(val name: String) : EditorResult()
+    }
+}

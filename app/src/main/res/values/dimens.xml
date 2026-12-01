@@ -2,4 +2,6 @@
 <resources>
     <dimen name="screen_padding">24dp</dimen>
     <dimen name="corner_large">20dp</dimen>
+    <dimen name="corner_medium">14dp</dimen>
+    <dimen name="section_spacing">18dp</dimen>
 </resources>

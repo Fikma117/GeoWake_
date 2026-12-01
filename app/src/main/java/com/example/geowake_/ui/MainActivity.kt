@@ -1,27 +1,31 @@
 package com.example.geowake_.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import android.view.MotionEvent
-import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.commit
 import com.example.geowake_.R
 import com.example.geowake_.databinding.ActivityMainBinding
-import com.example.geowake_.ui.map.MapFragment
-import com.example.geowake_.ui.map.PlacePickerContract
+import com.example.geowake_.ui.alarm.AlarmListFragment
 
 /**
- * Главный экран приложения.
- * Открывает MapFragment для выбора места и показывает результат.
+ * Единственная Activity приложения: контейнер для списка будильников,
+ * редактора и выбора места на карте.
  */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Разрешение не критично для работы, просто не будет уведомлений. */ }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,19 +34,14 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         applyWindowInsets()
-        setupMapButton()
-        
-        // Подписываемся на результат выбора места
-        supportFragmentManager.setFragmentResultListener(
-            PlacePickerContract.RESULT_KEY,
-            this
-        ) { requestKey, bundle ->
-            if (requestKey == PlacePickerContract.RESULT_KEY) {
-                PlacePickerContract.bundleToResult(bundle)?.let { result ->
-                    showSelectedPlace(result)
-                }
+
+        if (savedInstanceState == null) {
+            supportFragmentManager.commit {
+                replace(R.id.root, AlarmListFragment.newInstance())
             }
         }
+
+        requestNotificationPermissionIfNeeded()
     }
 
     /** Учитываем системные бары, сохраняя базовый отступ экрана. */
@@ -60,52 +59,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Открывает MapFragment для выбора места. */
-    private fun setupMapButton() {
-        val button = binding.checkBuildButton
-
-        button.setOnClickListener {
-            openMapFragment()
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-
-        button.setOnTouchListener { view, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> view.animate()
-                    .scaleX(0.94f)
-                    .scaleY(0.94f)
-                    .setDuration(90L)
-                    .setInterpolator(DecelerateInterpolator())
-                    .start()
-
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(240L)
-                    .setInterpolator(OvershootInterpolator(2.2f))
-                    .start()
-            }
-            // false — отдаём событие кнопке, чтобы работали ripple и клик
-            false
-        }
-    }
-
-    /** Открывает фрагмент карты. */
-    private fun openMapFragment() {
-        supportFragmentManager.commit {
-            replace(R.id.root, MapFragment.newInstance())
-            addToBackStack(null)
-        }
-    }
-
-    /** Показывает выбранное место. */
-    private fun showSelectedPlace(result: PlacePickerContract.Result) {
-        val message = getString(
-            R.string.main_selected_place,
-            result.lat,
-            result.lon,
-            result.radius
-        )
-        
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 }

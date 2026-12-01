@@ -18,6 +18,9 @@ interface TemplateDao {
     @Query("SELECT * FROM templates WHERE id = :id")
     fun getById(id: Long): LiveData<TemplateEntity?>
 
+    @Query("SELECT * FROM templates WHERE id = :id")
+    suspend fun getByIdOnce(id: Long): TemplateEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(template: TemplateEntity): Long
 

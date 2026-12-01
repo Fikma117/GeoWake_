@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.geowake.data.dao.AlarmDao
 import com.geowake.data.dao.LogDao
@@ -23,7 +24,7 @@ import com.geowake.data.entity.TriggerLogEntity
         TemplateEntity::class,
         TriggerLogEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -50,9 +51,24 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DB_NAME
             )
+                .addMigrations(MIGRATION_1_2)
                 .addCallback(SeedCallback)
                 .build()
     }
+}
+
+/**
+ * Версия 2 добавила временные будильники, относительное время,
+ * отложенный повтор и дату создания.
+ */
+private val MIGRATION_1_2 = Migration(1, 2) { db ->
+    db.execSQL("ALTER TABLE alarms ADD COLUMN scheduleType TEXT NOT NULL DEFAULT 'GEO'")
+    db.execSQL("ALTER TABLE alarms ADD COLUMN timeMode TEXT NOT NULL DEFAULT 'EXACT'")
+    db.execSQL("ALTER TABLE alarms ADD COLUMN fixedTimeMinutes INTEGER")
+    db.execSQL("ALTER TABLE alarms ADD COLUMN relativeMinutes INTEGER")
+    db.execSQL("ALTER TABLE alarms ADD COLUMN triggerAtMillis INTEGER")
+    db.execSQL("ALTER TABLE alarms ADD COLUMN snoozeMinutes INTEGER NOT NULL DEFAULT 5")
+    db.execSQL("ALTER TABLE alarms ADD COLUMN createdAt INTEGER NOT NULL DEFAULT 0")
 }
 
 /**

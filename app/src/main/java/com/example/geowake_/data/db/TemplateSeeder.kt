@@ -3,7 +3,9 @@ package com.geowake.data.db
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.geowake.data.entity.AlarmType
 import com.geowake.data.entity.AutoAction
+import com.geowake.data.entity.ScheduleType
 import com.geowake.data.entity.SoundMode
+import com.geowake.data.entity.TimeMode
 import com.geowake.data.entity.TriggerType
 import org.json.JSONArray
 import org.json.JSONObject
@@ -68,11 +70,32 @@ internal object TemplateSeeder {
                 soundMode = SoundMode.GENTLE,
                 isVibrate = false,
                 isQuestEnabled = false,
-                reminderMinutes = listOf(0),
+                reminderMinutes = listOf(5),
                 daysOfWeek = WORK_DAYS,
                 timeWindowStart = 9 * 60,
                 timeWindowEnd = 18 * 60,
                 autoAction = AutoAction.SILENT_ON_ENTER
+            )
+        )
+
+        insert(
+            db = db,
+            name = "Подъём в 7:00",
+            dataJson = alarmJson(
+                title = "Подъём",
+                description = "Временной будильник на будни",
+                radius = 200,
+                triggerType = TriggerType.ENTER,
+                type = AlarmType.ALARM,
+                soundMode = SoundMode.STANDARD,
+                isVibrate = true,
+                isQuestEnabled = false,
+                reminderMinutes = listOf(5, 3),
+                daysOfWeek = WORK_DAYS,
+                scheduleType = ScheduleType.TIME,
+                timeMode = TimeMode.EXACT,
+                fixedTimeMinutes = 7 * 60,
+                autoAction = AutoAction.NONE
             )
         )
     }
@@ -98,6 +121,9 @@ internal object TemplateSeeder {
         daysOfWeek: List<Int>,
         timeWindowStart: Int? = null,
         timeWindowEnd: Int? = null,
+        scheduleType: ScheduleType = ScheduleType.GEO,
+        timeMode: TimeMode = TimeMode.EXACT,
+        fixedTimeMinutes: Int? = null,
         autoAction: AutoAction = AutoAction.NONE
     ): String = JSONObject().apply {
         put("title", title)
@@ -116,6 +142,12 @@ internal object TemplateSeeder {
         put("daysOfWeek", JSONArray(daysOfWeek))
         put("timeWindowStart", timeWindowStart ?: JSONObject.NULL)
         put("timeWindowEnd", timeWindowEnd ?: JSONObject.NULL)
+        put("scheduleType", scheduleType.name)
+        put("timeMode", timeMode.name)
+        put("fixedTimeMinutes", fixedTimeMinutes ?: JSONObject.NULL)
+        put("relativeMinutes", JSONObject.NULL)
+        put("triggerAtMillis", JSONObject.NULL)
+        put("snoozeMinutes", 5)
         put("isActive", true)
         put("isChildMode", false)
         put("parentPhone", JSONObject.NULL)

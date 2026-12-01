@@ -67,6 +67,9 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.lifecycle.livedata.ktx)
 
+    // Список будильников и шаблонов
+    implementation(libs.recyclerview)
+
     // Room (кодогенерация через kapt)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)

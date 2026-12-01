@@ -23,6 +23,14 @@ interface AlarmDao {
     @Query("SELECT * FROM alarms WHERE id = :id")
     suspend fun getByIdOnce(id: Long): AlarmEntity?
 
+    /** Однократное чтение всего списка для планировщика и сервисов. */
+    @Query("SELECT * FROM alarms ORDER BY id ASC")
+    suspend fun getAllOnce(): List<AlarmEntity>
+
+    /** Только активные будильники — для геозон и перепланирования. */
+    @Query("SELECT * FROM alarms WHERE isActive = 1")
+    suspend fun getActiveOnce(): List<AlarmEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(alarm: AlarmEntity): Long
 

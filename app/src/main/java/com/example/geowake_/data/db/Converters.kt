@@ -3,7 +3,9 @@ package com.geowake.data.db
 import androidx.room.TypeConverter
 import com.geowake.data.entity.AlarmType
 import com.geowake.data.entity.AutoAction
+import com.geowake.data.entity.ScheduleType
 import com.geowake.data.entity.SoundMode
+import com.geowake.data.entity.TimeMode
 import com.geowake.data.entity.TriggerEventType
 import com.geowake.data.entity.TriggerType
 
@@ -54,6 +56,18 @@ class Converters {
 
     @TypeConverter
     fun toTriggerEventType(value: String): TriggerEventType = TriggerEventType.valueOf(value)
+
+    @TypeConverter
+    fun fromScheduleType(value: ScheduleType): String = value.name
+
+    @TypeConverter
+    fun toScheduleType(value: String): ScheduleType = ScheduleType.valueOf(value)
+
+    @TypeConverter
+    fun fromTimeMode(value: TimeMode): String = value.name
+
+    @TypeConverter
+    fun toTimeMode(value: String): TimeMode = TimeMode.valueOf(value)
 
     private companion object {
         const val SEPARATOR = ","

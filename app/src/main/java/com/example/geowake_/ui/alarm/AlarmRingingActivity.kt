@@ -1,0 +1,100 @@
+package com.example.geowake_.ui.alarm
+
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.example.geowake_.App
+import com.example.geowake_.R
+import com.example.geowake_.alarm.AlarmContract
+import com.example.geowake_.alarm.AlarmService
+import com.example.geowake_.databinding.ActivityAlarmRingingBinding
+import com.example.geowake_.util.AlarmTextFormatter
+import kotlinx.coroutines.launch
+
+/** Полноэкранный экран звонка с кнопками «Остановить» и «Отложить». */
+class AlarmRingingActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityAlarmRingingBinding
+    private var alarmId: Long = 0L
+    private var snoozeMinutes: Int = 5
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityAlarmRingingBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        showOverLockScreen()
+        disableBack()
+
+        alarmId = intent.getLongExtra(AlarmContract.EXTRA_ALARM_ID, 0L)
+        val title = intent.getStringExtra(AlarmContract.EXTRA_TITLE) ?: getString(R.string.ringing_title)
+        val text = intent.getStringExtra(AlarmContract.EXTRA_TEXT)
+
+        binding.ringingTime.text = AlarmTextFormatter.formatTime(System.currentTimeMillis())
+        binding.ringingTitle.text = title
+        binding.ringingDescription.text = text.orEmpty()
+        binding.ringingPlace.text = text?.let { getString(R.string.ringing_place, it) }.orEmpty()
+        binding.ringingPlace.visibility = if (text.isNullOrBlank()) {
+            android.view.View.GONE
+        } else {
+            android.view.View.VISIBLE
+        }
+
+        binding.stopButton.setOnClickListener { stopAlarm() }
+        binding.snoozeButton.setOnClickListener { snoozeAlarm() }
+
+        loadSnoozeMinutes()
+    }
+
+    private fun showOverLockScreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            )
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun disableBack() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = Unit
+        })
+    }
+
+    private fun loadSnoozeMinutes() {
+        if (alarmId == 0L) return
+        lifecycleScope.launch {
+            val repository = (application as App).alarmRepository
+            val alarm = repository.getById(alarmId) ?: return@launch
+            snoozeMinutes = alarm.snoozeMinutes.coerceIn(1, 60)
+            binding.snoozeButton.text = getString(R.string.ringing_snooze, snoozeMinutes)
+        }
+    }
+
+    private fun stopAlarm() {
+        val intent = Intent(this, AlarmService::class.java).apply {
+            action = AlarmContract.ACTION_STOP
+            putExtra(AlarmContract.EXTRA_ALARM_ID, alarmId)
+        }
+        runCatching { startService(intent) }
+        finish()
+    }
+
+    private fun snoozeAlarm() {
+        val intent = Intent(this, AlarmService::class.java).apply {
+            action = AlarmContract.ACTION_SNOOZE
+            putExtra(AlarmContract.EXTRA_ALARM_ID, alarmId)
+        }
+        runCatching { startService(intent) }
+        finish()
+    }
+}

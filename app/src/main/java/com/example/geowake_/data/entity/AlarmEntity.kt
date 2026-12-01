@@ -30,15 +30,37 @@ data class AlarmEntity(
     val isVibrate: Boolean = true,
     val isQuestEnabled: Boolean = false,
 
-    // Репетативы в минутах до/после срабатывания
+    // Репетативы в минутах до срабатывания (5, 3, 1 …)
     val reminderMinutes: List<Int> = emptyList(),
 
-    // Дни недели: 1 — понедельник, 7 — воскресенье
+    // Дни недели: 1 — понедельник, 7 — воскресенье; пусто — однократно
     val daysOfWeek: List<Int> = listOf(1, 2, 3, 4, 5, 6, 7),
 
     // Окно активности, минуты от полуночи; null — без ограничения
     val timeWindowStart: Int? = null,
     val timeWindowEnd: Int? = null,
+
+    // ---- Временные будильники ----
+    /** Геозона или точное время. */
+    val scheduleType: ScheduleType = ScheduleType.GEO,
+
+    /** Точное время суток или «через сколько минут». */
+    val timeMode: TimeMode = TimeMode.EXACT,
+
+    /** Время суток в минутах от полуночи (0..1439) для [TimeMode.EXACT]. */
+    val fixedTimeMinutes: Int? = null,
+
+    /** Через сколько минут сработать для [TimeMode.RELATIVE]. */
+    val relativeMinutes: Int? = null,
+
+    /** Абсолютная метка срабатывания для [TimeMode.RELATIVE]. */
+    val triggerAtMillis: Long? = null,
+
+    /** Через сколько минут отложить повторно. */
+    val snoozeMinutes: Int = 5,
+
+    /** Когда будильник был создан — для расчёта относительного времени. */
+    val createdAt: Long = System.currentTimeMillis(),
 
     val isActive: Boolean = true,
     val isChildMode: Boolean = false,
