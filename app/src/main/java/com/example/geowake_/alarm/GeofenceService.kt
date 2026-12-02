@@ -66,26 +66,17 @@ class GeofenceService : Service(), LocationListener {
             return START_NOT_STICKY
         }
 
+        if (!hasLocationPermission()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         startForeground(
             AlarmContract.NOTIFICATION_ID_GEOFENCE,
             AlarmNotifier.geofenceNotification(this, getString(com.example.geowake_.R.string.geo_notification_starting))
         )
 
-        if (!hasLocationPermission()) {
-            AlarmNotifier.show(
-                this,
-                AlarmContract.NOTIFICATION_ID_GEOFENCE,
-                AlarmNotifier.geofenceNotification(
-                    this,
-                    getString(com.example.geowake_.R.string.geo_notification_no_permission)
-                )
-            )
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
         refreshAlarms()
-        startLocationUpdates()
         handler.removeCallbacks(refreshRunnable)
         handler.postDelayed(refreshRunnable, REFRESH_INTERVAL_MILLIS)
         return START_STICKY
@@ -99,6 +90,8 @@ class GeofenceService : Service(), LocationListener {
             updateNotification()
             if (alarms.isEmpty()) {
                 stopSelf()
+            } else {
+                startLocationUpdates()
             }
         }
     }
@@ -123,10 +116,10 @@ class GeofenceService : Service(), LocationListener {
     private fun startLocationUpdates() {
         if (receiverRegistered) return
         val providers = buildList {
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            if (LocationManager.GPS_PROVIDER in locationManager.allProviders) {
                 add(LocationManager.GPS_PROVIDER)
             }
-            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+            if (LocationManager.NETWORK_PROVIDER in locationManager.allProviders) {
                 add(LocationManager.NETWORK_PROVIDER)
             }
         }
@@ -152,17 +145,13 @@ class GeofenceService : Service(), LocationListener {
                     this,
                     Looper.getMainLooper()
                 )
-                val last = locationManager.getLastKnownLocation(provider)
-                if (last != null) {
-                    onLocationChanged(last)
-                }
+                receiverRegistered = true
             } catch (e: SecurityException) {
                 Log.w(TAG, "Нет разрешения на геолокацию для $provider", e)
             } catch (e: Exception) {
                 Log.w(TAG, "Провайдер $provider недоступен", e)
             }
         }
-        receiverRegistered = true
     }
 
     override fun onLocationChanged(location: Location) {
@@ -306,8 +295,8 @@ class GeofenceService : Service(), LocationListener {
     companion object {
         private const val TAG = "GeofenceService"
         private const val PREFS_NAME = "geofence_state"
-        private const val LOCATION_INTERVAL_MILLIS = 20_000L
-        private const val LOCATION_MIN_DISTANCE_METERS = 20f
+        private const val LOCATION_INTERVAL_MILLIS = 3_000L
+        private const val LOCATION_MIN_DISTANCE_METERS = 5f
         private const val REFRESH_INTERVAL_MILLIS = 60_000L
         private const val TRIGGER_COOLDOWN_MILLIS = 5 * 60_000L
         private const val MIN_SPEED_METERS_PER_SECOND = 1.0f
@@ -315,7 +304,7 @@ class GeofenceService : Service(), LocationListener {
 
         /** Запускает или останавливает слежение за геозонами. */
         fun sync(context: Context, shouldRun: Boolean) {
-            if (!shouldRun) {
+            if (!shouldRun || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                 context.stopService(Intent(context, GeofenceService::class.java))
                 return
             }

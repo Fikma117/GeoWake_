@@ -163,7 +163,7 @@
     <string name="map_search">Найти</string>
     <string name="map_mode_search">Поиск</string>
     <string name="map_mode_map">На карте</string>
-    <string name="map_hint_long_press">Удерживайте точку на карте, чтобы выбрать место</string>
+    <string name="map_hint_long_press">Нажмите на карту, чтобы выбрать место</string>
     <string name="map_my_location">Моё местоположение</string>
     <string name="map_confirm">Выбрать место</string>
     <string name="map_retry">Повторить</string>
@@ -187,4 +187,5 @@
 
     <!-- Результат выбора места -->
     <string name="main_selected_place">Выбрано место: %1$.6f, %2$.6f (радиус: %3$d м)</string>
+    <string name="geo_permission_required">Чтобы включить геобудильник, разрешите точное местоположение в настройках приложения.</string>
 </resources>

@@ -60,7 +60,7 @@ data class AlarmDraft(
 
         return AlarmEntity(
             id = id,
-            title = title.trim().ifBlank { "Будильник" },
+            title = title.trim().ifBlank { addressHint.trim().ifBlank { "Будильник" } },
             description = description.trim().takeIf { it.isNotBlank() },
             lat = if (hasPlace) lat else 0.0,
             lon = if (hasPlace) lon else 0.0,

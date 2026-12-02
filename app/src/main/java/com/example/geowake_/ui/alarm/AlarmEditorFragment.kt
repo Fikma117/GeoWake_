@@ -30,7 +30,6 @@ import com.geowake.data.entity.TriggerType
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
-import com.yandex.mapkit.geometry.Point
 import kotlin.math.roundToInt
 
 /** Экран создания и изменения будильника. */
@@ -44,6 +43,11 @@ class AlarmEditorFragment : Fragment() {
 
     private var rendering = false
     private val soundModes = listOf(SoundMode.STANDARD, SoundMode.DRIVER, SoundMode.GENTLE)
+
+    private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (it[android.Manifest.permission.ACCESS_FINE_LOCATION] == true) viewModel.save()
+        else Toast.makeText(requireContext(), R.string.geo_permission_required, Toast.LENGTH_LONG).show()
+    }
 
     private val ringtoneLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -89,6 +93,12 @@ class AlarmEditorFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.titleEditText.doAfterTextChanged { text ->
+            if (!rendering) viewModel.update { it.copy(title = text.toString()) }
+        }
+        binding.descriptionEditText.doAfterTextChanged { text ->
+            if (!rendering) viewModel.update { it.copy(description = text.toString()) }
+        }
         setupToolbar()
         setupSchedule()
         setupDays()
@@ -297,7 +307,13 @@ class AlarmEditorFragment : Fragment() {
     }
 
     private fun setupActions() {
-        binding.saveButton.setOnClickListener { viewModel.save() }
+        binding.saveButton.setOnClickListener {
+            val draft = viewModel.draft.value ?: return@setOnClickListener
+            if (draft.isActive && draft.hasPlace && draft.scheduleType == ScheduleType.GEO &&
+                androidx.core.content.ContextCompat.checkSelfPermission(requireContext(), android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                locationPermission.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+            } else viewModel.save()
+        }
         binding.deleteButton.setOnClickListener { confirmDelete() }
         binding.saveTemplateButton.setOnClickListener { showTemplateNameDialog() }
     }
@@ -532,19 +548,12 @@ class AlarmEditorFragment : Fragment() {
         val query = binding.placeEditText.text?.toString()?.trim().orEmpty()
         if (query.isBlank()) return
 
-        val draft = viewModel.draft.value ?: return
-        val center = if (draft.hasPlace) {
-            Point(draft.lat, draft.lon)
-        } else {
-            Point(AlarmDraft.DEFAULT_LAT, AlarmDraft.DEFAULT_LON)
-        }
-
         binding.placeSearchButton.isEnabled = false
         binding.placeSearchButton.setText(R.string.editor_searching)
 
         placeSearch.search(
             query = query,
-            center = center,
+            context = requireContext(),
             onResult = { result ->
                 if (_binding != null) {
                     binding.placeSearchButton.isEnabled = true

@@ -3,17 +3,6 @@ plugins {
     // Официальная замена org.jetbrains.kotlin.kapt для встроенного Kotlin в AGP 9
     alias(libs.plugins.legacy.kapt)
 }
-import java.util.Properties
-
-// Ключ MapKit хранится только в local.properties и не попадает в VCS
-val localProperties = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) {
-        file.reader(Charsets.UTF_8).use { load(it) }
-    }
-}
-val mapkitApiKey: String = localProperties.getProperty("MAPKIT_API_KEY") ?: "ЗАМЕНИ_МЕНЯ"
-val escapedMapkitApiKey = mapkitApiKey.replace("\\", "\\\\").replace("\"", "\\\"")
 android {
     namespace = "com.example.geowake_"
     compileSdk {
@@ -29,8 +18,6 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Ключ доступен из кода как BuildConfig.MAPKIT_API_KEY
-        buildConfigField("String", "MAPKIT_API_KEY", "\"$escapedMapkitApiKey\"")
     }
 
     buildTypes {
@@ -75,8 +62,7 @@ dependencies {
     implementation(libs.room.ktx)
     kapt(libs.room.compiler)
 
-    // Yandex MapKit
-    implementation(libs.mapkit)
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)

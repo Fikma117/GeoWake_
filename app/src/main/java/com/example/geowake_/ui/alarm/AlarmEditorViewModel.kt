@@ -123,7 +123,6 @@ class AlarmEditorViewModel(application: Application) : AndroidViewModel(applicat
         (_draft.value ?: AlarmDraft()).toEntity()
 
     private fun validate(draft: AlarmDraft): Int = when {
-        draft.title.isBlank() -> R.string.editor_title_required
         draft.scheduleType == ScheduleType.GEO && !draft.hasPlace ->
             R.string.editor_place_required
         draft.scheduleType == ScheduleType.TIME &&
