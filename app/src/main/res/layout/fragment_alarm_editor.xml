@@ -107,11 +107,37 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <com.google.android.material.textview.MaterialTextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:id="@+id/whenHeader"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/editor_section_when"
-                        android:textAppearance="@style/TextAppearance.GeoWake.Section" />
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="48dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/editor_section_when"
+                            android:textAppearance="@style/TextAppearance.GeoWake.Section" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/whenExpandIcon"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="▲"
+                            android:textAppearance="@style/TextAppearance.GeoWake.Caption" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/whenContent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
 
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/scheduleTypeGroup"
@@ -464,12 +490,39 @@
 
                     </LinearLayout>
 
-                    <com.google.android.material.textview.MaterialTextView
+                    <LinearLayout
+                        android:id="@+id/daysHeader"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="18dp"
-                        android:text="@string/editor_days_title"
-                        android:textAppearance="@style/TextAppearance.GeoWake.Body" />
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="48dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/editor_days_title"
+                            android:textAppearance="@style/TextAppearance.GeoWake.Body" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/daysExpandIcon"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="▼"
+                            android:textAppearance="@style/TextAppearance.GeoWake.Caption" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/daysContent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
 
                     <com.google.android.material.chip.ChipGroup
                         android:id="@+id/daysGroup"
@@ -580,7 +633,11 @@
 
                     </HorizontalScrollView>
 
-                </LinearLayout>
+                    </LinearLayout>
+
+                                    </LinearLayout>
+
+</LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>
 
@@ -596,11 +653,38 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <com.google.android.material.textview.MaterialTextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:id="@+id/howHeader"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/editor_section_how"
-                        android:textAppearance="@style/TextAppearance.GeoWake.Section" />
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="48dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/editor_section_how"
+                            android:textAppearance="@style/TextAppearance.GeoWake.Section" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/howExpandIcon"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="▼"
+                            android:textAppearance="@style/TextAppearance.GeoWake.Caption" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/howContent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
 
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/alarmTypeGroup"
@@ -686,7 +770,9 @@
 
                     </LinearLayout>
 
-                </LinearLayout>
+                                    </LinearLayout>
+
+</LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>
 
@@ -702,11 +788,38 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <com.google.android.material.textview.MaterialTextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:id="@+id/repeatHeader"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/editor_section_repeat"
-                        android:textAppearance="@style/TextAppearance.GeoWake.Section" />
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="48dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/editor_section_repeat"
+                            android:textAppearance="@style/TextAppearance.GeoWake.Section" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/repeatExpandIcon"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="▼"
+                            android:textAppearance="@style/TextAppearance.GeoWake.Caption" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/repeatContent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
 
                     <com.google.android.material.textview.MaterialTextView
                         android:layout_width="match_parent"
@@ -797,7 +910,9 @@
 
                     </com.google.android.material.textfield.TextInputLayout>
 
-                </LinearLayout>
+                                    </LinearLayout>
+
+</LinearLayout>
 
             </com.google.android.material.card.MaterialCardView>
 

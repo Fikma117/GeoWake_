@@ -641,20 +641,16 @@ class MapFragment : Fragment() {
     override fun onStart() {
         super.onStart()
         if (!mapReady) return
-
-        _binding?.let {
-            it.mapView.onStart()
-            MapKitFactory.getInstance().onStart()
-        }
+        // Глобальный MapKitFactory.onStart/onStop управляется MainActivity,
+        // чтобы поиск адреса работал и на экране редактора.
+        _binding?.mapView?.onStart()
     }
 
     override fun onStop() {
         if (mapReady) {
-            _binding?.let {
-                it.mapView.onStop()
-                MapKitFactory.getInstance().onStop()
-            }
+            _binding?.mapView?.onStop()
         }
+        hideKeyboard()
         super.onStop()
     }
 

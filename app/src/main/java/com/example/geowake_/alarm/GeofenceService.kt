@@ -10,6 +10,7 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -24,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.concurrent.Executor
 import kotlin.math.max
 
 /**
@@ -130,14 +132,24 @@ class GeofenceService : Service(), LocationListener {
 
     private fun startLocationUpdates() {
         if (receiverRegistered) return
+
         val providers = buildList {
+            // Fused даёт самый быстрый и экономичный фикс на современных устройствах.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                locationManager.hasProvider(LocationManager.FUSED_PROVIDER)
+            ) {
+                add(LocationManager.FUSED_PROVIDER)
+            }
             if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 add(LocationManager.GPS_PROVIDER)
             }
             if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 add(LocationManager.NETWORK_PROVIDER)
             }
-        }
+            if (locationManager.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)) {
+                add(LocationManager.PASSIVE_PROVIDER)
+            }
+        }.distinct()
 
         if (providers.isEmpty()) {
             AlarmNotifier.show(
@@ -164,6 +176,7 @@ class GeofenceService : Service(), LocationListener {
                 if (last != null) {
                     onLocationChanged(last)
                 }
+                requestCurrentLocation(provider)
             } catch (e: SecurityException) {
                 Log.w(TAG, "Нет разрешения на геолокацию для $provider", e)
             } catch (e: Exception) {
@@ -171,7 +184,63 @@ class GeofenceService : Service(), LocationListener {
             }
         }
         receiverRegistered = true
+
+        // Дополнительные быстрые перепроверки: на некоторых устройствах первый
+        // фикс приходит с задержкой, а пользователь может уже быть в зоне.
+        scheduleQuickRecheck(2_000L)
+        scheduleQuickRecheck(8_000L)
     }
+
+    /** Запрашивает актуальную точку, не дожидаясь следующего пассивного обновления. */
+    private fun requestCurrentLocation(provider: String) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val executor = Executor { command -> handler.post(command) }
+                locationManager.getCurrentLocation(
+                    provider,
+                    CancellationSignal(),
+                    executor
+                ) { location ->
+                    if (location != null) onLocationChanged(location)
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                locationManager.requestSingleUpdate(provider, this, Looper.getMainLooper())
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Не удалось запросить текущую локацию у $provider", e)
+        }
+    }
+
+    private fun scheduleQuickRecheck(delayMs: Long) {
+        handler.postDelayed({
+            val location = lastLocation ?: bestLastKnownLocation()
+            if (location != null) {
+                onLocationChanged(location)
+            } else {
+                // Если точки всё ещё нет, пробуем запросить ещё раз.
+                val provider = providersForCurrentRequest().firstOrNull() ?: return@postDelayed
+                requestCurrentLocation(provider)
+            }
+        }, delayMs)
+    }
+
+    private fun bestLastKnownLocation(): Location? {
+        return providersForCurrentRequest()
+            .mapNotNull { runCatching { locationManager.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.time }
+    }
+
+    private fun providersForCurrentRequest(): List<String> = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            locationManager.hasProvider(LocationManager.FUSED_PROVIDER)
+        ) {
+            add(LocationManager.FUSED_PROVIDER)
+        }
+        if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) add(LocationManager.GPS_PROVIDER)
+        if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) add(LocationManager.NETWORK_PROVIDER)
+        if (locationManager.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)) add(LocationManager.PASSIVE_PROVIDER)
+    }.distinct()
 
     override fun onLocationChanged(location: Location) {
         lastLocation = location
@@ -336,13 +405,23 @@ class GeofenceService : Service(), LocationListener {
 
     companion object {
         private const val TAG = "GeofenceService"
-        private const val PREFS_NAME = "geofence_state"
-        private const val LOCATION_INTERVAL_MILLIS = 20_000L
-        private const val LOCATION_MIN_DISTANCE_METERS = 20f
+        internal const val PREFS_NAME = "geofence_state"
+        private const val LOCATION_INTERVAL_MILLIS = 5_000L
+        private const val LOCATION_MIN_DISTANCE_METERS = 10f
         private const val REFRESH_INTERVAL_MILLIS = 60_000L
         private const val TRIGGER_COOLDOWN_MILLIS = 5 * 60_000L
         private const val MIN_SPEED_METERS_PER_SECOND = 1.0f
         private const val DEFAULT_SPEED_METERS_PER_SECOND = 1.4f
+
+        /** Сбрасывает сохранённое состояние геозоны для будильника (внутри/снаружи, кулдаун, pre-alert). */
+        fun clearAlarmState(context: Context, alarmId: Long) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val editor = prefs.edit()
+            prefs.all.keys
+                .filter { it == "inside_$alarmId" || it == "triggered_$alarmId" || it.startsWith("pre_${alarmId}_") }
+                .forEach { editor.remove(it) }
+            editor.apply()
+        }
 
         /** Запускает или останавливает слежение за геозонами. */
         fun sync(context: Context, shouldRun: Boolean) {

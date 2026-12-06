@@ -1,0 +1,5 @@
+## This file must *NOT* be checked into Version Control Systems.
+# Copy this file to local.properties and set your values.
+
+sdk.dir=C\:\\Users\\YOUR_USER\\AppData\\Local\\Android\\Sdk
+MAPKIT_API_KEY=YOUR_MAPKIT_API_KEY_HERE

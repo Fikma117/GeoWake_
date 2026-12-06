@@ -32,7 +32,7 @@ class AlarmListViewModel(application: Application) : AndroidViewModel(applicatio
                 (alarm.triggerAtMillis ?: 0L) <= now
             ) {
                 // Отработавший относительный будильник нельзя просто включить
-                // обратно: его абсолютная метка уже в прошлом. Отсчитываем заново.
+                // обратно: его абсолютная метка уже в прошлом. Пересчитываем её.
                 alarm.copy(
                     isActive = true,
                     triggerAtMillis = now +
@@ -41,6 +41,13 @@ class AlarmListViewModel(application: Application) : AndroidViewModel(applicatio
             } else {
                 alarm.copy(isActive = active)
             }
+
+            if (active && alarm.scheduleType == ScheduleType.GEO) {
+                // Сбрасываем состояние геозоны, чтобы повторное включение
+                // могло сработать сразу, даже если пользователь уже внутри зоны.
+                com.example.geowake_.alarm.GeofenceService.clearAlarmState(app, alarm.id)
+            }
+
             repository.update(updated)
             scheduler.rescheduleAll()
         }

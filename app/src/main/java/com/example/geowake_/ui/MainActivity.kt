@@ -14,6 +14,7 @@ import androidx.fragment.app.commit
 import com.example.geowake_.R
 import com.example.geowake_.databinding.ActivityMainBinding
 import com.example.geowake_.ui.alarm.AlarmListFragment
+import com.yandex.mapkit.MapKitFactory
 
 /**
  * Единственная Activity приложения: контейнер для списка будильников,
@@ -68,5 +69,16 @@ class MainActivity : AppCompatActivity() {
         if (!granted) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // MapKit/Search нужны и на экране редактора (поиск адреса), и на карте.
+        MapKitFactory.getInstance().onStart()
+    }
+
+    override fun onStop() {
+        MapKitFactory.getInstance().onStop()
+        super.onStop()
     }
 }

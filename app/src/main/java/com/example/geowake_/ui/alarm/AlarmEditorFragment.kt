@@ -68,9 +68,12 @@ class AlarmEditorFragment : Fragment() {
                         lat = result.lat,
                         lon = result.lon,
                         radius = result.radius,
+                        // При выборе точки на карте старый вручную введённый адрес
+                        // может не соответствовать новым координатам, поэтому не
+                        // сохраняем его, если карта не вернула свой адрес.
                         addressHint = result.addressHint
                             ?: result.placeName
-                            ?: draft.addressHint,
+                            ?: "",
                         hasPlace = true
                     )
                 }
@@ -312,9 +315,27 @@ class AlarmEditorFragment : Fragment() {
         binding.saveButton.setOnClickListener { viewModel.save() }
         binding.deleteButton.setOnClickListener { confirmDelete() }
         binding.saveTemplateButton.setOnClickListener { showTemplateNameDialog() }
+
+        setupCollapsibleSections()
     }
 
-    private fun render(draft: AlarmDraft) {
+    /** Сворачивает второстепенные настройки, чтобы экран не выглядел перегруженным. */
+        /** Сворачивает второстепенные настройки, чтобы экран не выглядел перегруженным. */
+    private fun setupCollapsibleSections() {
+        fun bindToggle(header: View, content: View, icon: android.widget.TextView) {
+            header.setOnClickListener {
+                val expanded = content.isVisible
+                content.isVisible = !expanded
+                icon.text = if (expanded) "▼" else "▲"
+            }
+        }
+        bindToggle(binding.whenHeader, binding.whenContent, binding.whenExpandIcon)
+        bindToggle(binding.howHeader, binding.howContent, binding.howExpandIcon)
+        bindToggle(binding.daysHeader, binding.daysContent, binding.daysExpandIcon)
+        bindToggle(binding.repeatHeader, binding.repeatContent, binding.repeatExpandIcon)
+    }
+
+private fun render(draft: AlarmDraft) {
         rendering = true
         try {
             binding.toolbar.setTitle(
@@ -573,13 +594,14 @@ class AlarmEditorFragment : Fragment() {
                     }
                 }
             },
-            onError = {
+            onError = { error ->
                 if (_binding != null) {
                     binding.placeSearchButton.isEnabled = true
                     binding.placeSearchButton.setText(R.string.editor_place_search)
+                    android.util.Log.w("AlarmEditor", "Place search failed: $error")
                     Toast.makeText(
                         requireContext(),
-                        R.string.editor_search_failed,
+                        getString(R.string.editor_search_failed),
                         Toast.LENGTH_SHORT
                     ).show()
                 }

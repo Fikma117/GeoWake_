@@ -20,36 +20,33 @@
             android:id="@+id/nameText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
             android:textAppearance="@style/TextAppearance.GeoWake.Body"
             android:textStyle="bold"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/deleteButton"
-            tools:text="Проспать остановку" />
+            app:layout_constraintEnd_toStartOf="@id/actionsBarrier"
+            tools:text="Возле остановки" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/detailsText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:layout_marginEnd="8dp"
             android:textAppearance="@style/TextAppearance.GeoWake.Caption"
             app:layout_constraintTop_toBottomOf="@id/nameText"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/applyButton"
-            tools:text="При входе · радиус 500 м · Будни" />
+            app:layout_constraintEnd_toStartOf="@id/actionsBarrier"
+            app:layout_constraintBottom_toBottomOf="parent"
+            tools:text="При входе в радиус 500 м, будни" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/applyButton"
-            style="@style/Widget.GeoWake.Button.Secondary"
+        <androidx.constraintlayout.widget.Barrier
+            android:id="@+id/actionsBarrier"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:minWidth="0dp"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:text="@string/alarm_template_apply"
-            android:textSize="13sp"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent" />
+            app:barrierDirection="start"
+            app:constraint_referenced_ids="deleteButton,applyButton" />
 
         <ImageButton
             android:id="@+id/deleteButton"
@@ -62,6 +59,21 @@
             app:tint="@color/text_secondary"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/applyButton"
+            style="@style/Widget.GeoWake.Button.Secondary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:minWidth="0dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="@string/alarm_template_apply"
+            android:textSize="13sp"
+            app:layout_constraintTop_toBottomOf="@id/deleteButton"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 

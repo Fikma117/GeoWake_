@@ -57,11 +57,12 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:layout_marginTop="4dp"
+            android:layout_marginEnd="8dp"
             android:textAppearance="@style/TextAppearance.GeoWake.Body"
             android:textColor="@color/text_secondary"
             app:layout_constraintTop_toBottomOf="@id/titleText"
             app:layout_constraintStart_toEndOf="@id/accentBar"
-            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/activeSwitch"
             tools:text="При входе · радиус 500 м · Будни" />
 
         <com.google.android.material.textview.MaterialTextView
@@ -70,10 +71,11 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:layout_marginTop="6dp"
+            android:layout_marginEnd="8dp"
             android:textAppearance="@style/TextAppearance.GeoWake.Caption"
             app:layout_constraintTop_toBottomOf="@id/subtitleText"
             app:layout_constraintStart_toEndOf="@id/accentBar"
-            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/activeSwitch"
             tools:text="Будильник · Громкий · Заранее: за 5, 3 мин" />
 
         <com.google.android.material.textview.MaterialTextView

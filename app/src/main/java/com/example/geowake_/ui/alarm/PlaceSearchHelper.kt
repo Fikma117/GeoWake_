@@ -14,7 +14,7 @@ import com.yandex.mapkit.search.SearchType
 import com.yandex.mapkit.search.Session
 import com.yandex.mapkit.search.ToponymObjectMetadata
 
-/** Поиск адреса через MapKit для текстового ввода места. */
+/** Поиск места по тексту через MapKit (та же логика, что и на карте). */
 class PlaceSearchHelper {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -25,15 +25,15 @@ class PlaceSearchHelper {
         query: String,
         center: Point,
         onResult: (PlaceSearchResult) -> Unit,
-        onError: () -> Unit
+        onError: (String?) -> Unit
     ) {
         cancel()
         val searchManager = try {
             manager ?: SearchFactory.getInstance()
                 .createSearchManager(SearchManagerType.COMBINED)
                 .also { manager = it }
-        } catch (e: Exception) {
-            onError()
+        } catch (t: Throwable) {
+            mainHandler.post { onError(t.message) }
             return
         }
 
@@ -50,30 +50,34 @@ class PlaceSearchHelper {
                     val item = response.collection.children.firstOrNull()?.obj
                     val point = item?.geometry?.firstOrNull()?.point
                     if (item == null || point == null) {
-                        mainHandler.post { onError() }
+                        mainHandler.post { onError(null) }
                         return
                     }
 
-                    val address = item.metadataContainer
+                    val toponymAddress = item.metadataContainer
                         .getItem(ToponymObjectMetadata::class.java)
                         ?.address
                         ?.formattedAddress
-                        ?: item.metadataContainer
-                            .getItem(BusinessObjectMetadata::class.java)
-                            ?.address
-                            ?.formattedAddress
+                    val businessAddress = item.metadataContainer
+                        .getItem(BusinessObjectMetadata::class.java)
+                        ?.address
+                        ?.formattedAddress
+                    val address = toponymAddress ?: businessAddress ?: item.name
 
-                    val result = PlaceSearchResult(
-                        name = item.name?.takeIf { it.isNotBlank() },
-                        address = address,
-                        lat = point.latitude,
-                        lon = point.longitude
-                    )
-                    mainHandler.post { onResult(result) }
+                    mainHandler.post {
+                        onResult(
+                            PlaceSearchResult(
+                                name = item.name?.takeIf { it.isNotBlank() },
+                                address = address,
+                                lat = point.latitude,
+                                lon = point.longitude
+                            )
+                        )
+                    }
                 }
 
                 override fun onSearchError(error: com.yandex.runtime.Error) {
-                    mainHandler.post { onError() }
+                    mainHandler.post { onError(error.toString()) }
                 }
             }
         )
