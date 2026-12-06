@@ -6,6 +6,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.example.geowake_.ui.alarm.AlarmRingingActivity
+import com.example.geowake_.util.AlarmTextFormatter
 import com.geowake.data.entity.AlarmEntity
 import com.geowake.data.entity.AlarmType
 import com.geowake.data.entity.ScheduleType
@@ -55,7 +56,8 @@ object AlarmLauncher {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             putExtra(AlarmContract.EXTRA_ALARM_ID, alarm.id)
             putExtra(AlarmContract.EXTRA_TITLE, alarm.title)
-            putExtra(AlarmContract.EXTRA_TEXT, alarm.description)
+            putExtra(AlarmContract.EXTRA_TEXT, alarm.description.orEmpty())
+            putExtra(AlarmContract.EXTRA_PLACE, AlarmTextFormatter.placeLabel(alarm))
         }
         runCatching { context.startActivity(intent) }
     }

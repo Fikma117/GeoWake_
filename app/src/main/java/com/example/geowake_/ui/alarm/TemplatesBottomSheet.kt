@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.os.bundleOf
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -53,12 +52,12 @@ class TemplatesBottomSheet : BottomSheetDialogFragment() {
     private fun sendResult(action: String, template: TemplateEntity) {
         parentFragmentManager.setFragmentResult(
             RESULT_KEY,
-            bundleOf(
-                KEY_ACTION to action,
-                KEY_TEMPLATE_ID to template.id,
-                KEY_TEMPLATE_JSON to template.dataJson,
-                KEY_TEMPLATE_NAME to template.name
-            )
+            Bundle().apply {
+                putString(KEY_ACTION, action)
+                putLong(KEY_TEMPLATE_ID, template.id)
+                putString(KEY_TEMPLATE_JSON, template.dataJson)
+                putString(KEY_TEMPLATE_NAME, template.name)
+            }
         )
         dismiss()
     }

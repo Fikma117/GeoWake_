@@ -42,6 +42,7 @@ class GeofenceService : Service(), LocationListener {
     private lateinit var locationManager: LocationManager
     private var alarms: List<AlarmEntity> = emptyList()
     private var receiverRegistered = false
+    private var lastLocation: Location? = null
 
     private val prefs by lazy {
         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -99,6 +100,13 @@ class GeofenceService : Service(), LocationListener {
             updateNotification()
             if (alarms.isEmpty()) {
                 stopSelf()
+            } else {
+                // Новый будильник мог появиться, пока сервис уже работал:
+                // сразу проверяем его по последней известной точке.
+                lastLocation?.let { location ->
+                    val now = System.currentTimeMillis()
+                    alarms.forEach { evaluateAlarm(it, location, now) }
+                }
             }
         }
     }
@@ -166,6 +174,7 @@ class GeofenceService : Service(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
+        lastLocation = location
         if (alarms.isEmpty()) return
 
         val now = System.currentTimeMillis()
@@ -190,11 +199,22 @@ class GeofenceService : Service(), LocationListener {
         val inside = distance <= alarm.radius
         val insideKey = keyInside(alarm.id)
 
-        // Первое измерение только запоминает состояние, чтобы не сработать
-        // сразу после создания будильника внутри зоны.
+        // Первое измерение запоминает состояние. Если будильник создан,
+        // когда пользователь уже находится внутри зоны входа, условие
+        // «я на месте» уже выполнено — срабатываем сразу, иначе такой
+        // будильник не сработает никогда, пока не выйти и не вернуться.
         if (!prefs.contains(insideKey)) {
             prefs.edit().putBoolean(insideKey, inside).apply()
             resetPreAlertsIfNeeded(alarm.id, distance, alarm.radius)
+            if (inside && alarm.triggerType == TriggerType.ENTER) {
+                val cooldownKey = keyTriggered(alarm.id)
+                val lastTriggered = prefs.getLong(cooldownKey, 0L)
+                if (now - lastTriggered > TRIGGER_COOLDOWN_MILLIS) {
+                    prefs.edit().putLong(cooldownKey, now).apply()
+                    AlarmLauncher.trigger(this, alarm, 0)
+                    clearPreAlerts(alarm.id)
+                }
+            }
             return
         }
 
@@ -264,7 +284,18 @@ class GeofenceService : Service(), LocationListener {
         val editor = prefs.edit()
         prefs.all.keys
             .filter { it.startsWith("pre_${alarmId}_") }
-            .forEach { editor.putBoolean(it, false) }
+            .forEach { key ->
+                editor.putBoolean(key, false)
+                // Сбрасываем не только флаг, но и уже показанное уведомление.
+                key.substringAfterLast('_').toIntOrNull()
+                    ?.takeIf { it > 0 }
+                    ?.let { offset ->
+                        AlarmNotifier.cancel(
+                            this,
+                            AlarmNotifier.preNotificationId(alarmId, offset)
+                        )
+                    }
+            }
         editor.apply()
     }
 

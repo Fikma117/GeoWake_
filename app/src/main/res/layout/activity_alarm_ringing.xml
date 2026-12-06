@@ -91,7 +91,7 @@
         style="@style/Widget.GeoWake.Button.Secondary"
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:text="@string/ringing_snooze"
+        android:text="@string/alarm_snooze"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />

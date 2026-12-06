@@ -6,7 +6,9 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.viewModelScope
 import com.example.geowake_.App
 import com.geowake.data.entity.AlarmEntity
+import com.geowake.data.entity.ScheduleType
 import com.geowake.data.entity.TemplateEntity
+import com.geowake.data.entity.TimeMode
 import kotlinx.coroutines.launch
 
 /** Список будильников и операции над ним. */
@@ -22,7 +24,24 @@ class AlarmListViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setActive(alarm: AlarmEntity, active: Boolean) {
         viewModelScope.launch {
-            repository.update(alarm.copy(isActive = active))
+            val now = System.currentTimeMillis()
+            val updated = if (
+                active &&
+                alarm.scheduleType == ScheduleType.TIME &&
+                alarm.timeMode == TimeMode.RELATIVE &&
+                (alarm.triggerAtMillis ?: 0L) <= now
+            ) {
+                // Отработавший относительный будильник нельзя просто включить
+                // обратно: его абсолютная метка уже в прошлом. Отсчитываем заново.
+                alarm.copy(
+                    isActive = true,
+                    triggerAtMillis = now +
+                        (alarm.relativeMinutes ?: 30).coerceIn(1, 24 * 60) * 60_000L
+                )
+            } else {
+                alarm.copy(isActive = active)
+            }
+            repository.update(updated)
             scheduler.rescheduleAll()
         }
     }

@@ -1,7 +1,9 @@
 package com.example.geowake_.ui.alarm
 
+import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
@@ -16,6 +18,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.geowake_.App
 import com.example.geowake_.R
 import com.example.geowake_.databinding.FragmentAlarmListBinding
+import com.example.geowake_.ui.map.MapFragment
+import com.example.geowake_.ui.map.PlacePickerContract
 import com.geowake.data.entity.AlarmEntity
 import com.geowake.data.entity.ScheduleType
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -53,11 +57,16 @@ class AlarmListFragment : Fragment() {
         binding.emptyCreateButton.setOnClickListener { openEditor(0L) }
 
         binding.toolbar.setOnMenuItemClickListener { item ->
-            if (item.itemId == R.id.action_templates) {
-                showTemplates()
-                true
-            } else {
-                false
+            when (item.itemId) {
+                R.id.action_templates -> {
+                    showTemplates()
+                    true
+                }
+                R.id.action_map -> {
+                    openMap()
+                    true
+                }
+                else -> false
             }
         }
 
@@ -66,6 +75,9 @@ class AlarmListFragment : Fragment() {
             adapter.submitList(alarms)
             binding.emptyState.isVisible = alarms.isEmpty()
             binding.alarmList.isVisible = alarms.isNotEmpty()
+            // Первый onResume может сработать раньше, чем LiveData отдаст
+            // список из Room. Поэтому проверяем разрешения и здесь.
+            maybeAskPermissions()
         }
 
         childFragmentManager.setFragmentResultListener(
@@ -84,12 +96,23 @@ class AlarmListFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        maybeAskExactAlarmPermission()
+        maybeAskPermissions()
     }
 
     private fun openEditor(alarmId: Long) {
         parentFragmentManager.commit {
             replace(R.id.root, AlarmEditorFragment.newInstance(alarmId))
+            addToBackStack(null)
+        }
+    }
+
+    /** Показывает карту с текущим местоположением пользователя. */
+    private fun openMap() {
+        parentFragmentManager.commit {
+            replace(
+                R.id.root,
+                MapFragment.newInstance(PlacePickerContract.Args(viewOnly = true))
+            )
             addToBackStack(null)
         }
     }
@@ -117,18 +140,24 @@ class AlarmListFragment : Fragment() {
             .show()
     }
 
-    private fun maybeAskExactAlarmPermission() {
-        val context = context ?: return
+    /** Спрашивает разрешения по одному, чтобы диалоги не накладывались. */
+    private fun maybeAskPermissions() {
+        if (maybeAskExactAlarmPermission()) return
+        maybeAskFullScreenPermission()
+    }
+
+    private fun maybeAskExactAlarmPermission(): Boolean {
+        val context = context ?: return false
         val hasTimeAlarm = latestAlarms.any {
             it.isActive && it.scheduleType == ScheduleType.TIME
         }
-        if (!hasTimeAlarm) return
+        if (!hasTimeAlarm) return false
 
         val scheduler = (requireActivity().application as App).alarmScheduler
-        if (scheduler.canScheduleExactAlarms()) return
+        if (scheduler.canScheduleExactAlarms()) return false
 
         val prefs = context.getSharedPreferences("geowake_ui", 0)
-        if (prefs.getBoolean(KEY_ASKED_EXACT, false)) return
+        if (prefs.getBoolean(KEY_ASKED_EXACT, false)) return false
         prefs.edit().putBoolean(KEY_ASKED_EXACT, true).apply()
 
         MaterialAlertDialogBuilder(context)
@@ -139,9 +168,48 @@ class AlarmListFragment : Fragment() {
                 openExactAlarmSettings()
             }
             .show()
+        return true
+    }
+
+    /**
+     * Android 14+ по умолчанию запрещает показ активности поверх
+     * заблокированного экрана. Без этого разрешения будильник
+     * ограничится уведомлением.
+     */
+    private fun maybeAskFullScreenPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        val context = context ?: return
+        if (latestAlarms.none { it.isActive }) return
+
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (manager.canUseFullScreenIntent()) return
+
+        val prefs = context.getSharedPreferences("geowake_ui", 0)
+        if (prefs.getBoolean(KEY_ASKED_FULLSCREEN, false)) return
+        prefs.edit().putBoolean(KEY_ASKED_FULLSCREEN, true).apply()
+
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.alarm_fullscreen_permission_title)
+            .setMessage(R.string.alarm_fullscreen_permission_text)
+            .setNegativeButton(R.string.alarm_cancel, null)
+            .setPositiveButton(R.string.alarm_exact_permission_open) { _, _ ->
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return@setPositiveButton
+                runCatching {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                            Uri.parse("package:${requireContext().packageName}")
+                        )
+                    )
+                }
+            }
+            .show()
     }
 
     private fun openExactAlarmSettings() {
+        // Константа появилась в API 31; на более старых версиях метод
+        // не вызывается, потому что canScheduleExactAlarms() всегда true.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val intent = Intent(
             Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
             Uri.parse("package:${requireContext().packageName}")
@@ -157,6 +225,7 @@ class AlarmListFragment : Fragment() {
 
     companion object {
         private const val KEY_ASKED_EXACT = "asked_exact_alarm"
+        private const val KEY_ASKED_FULLSCREEN = "asked_fullscreen_intent"
 
         fun newInstance() = AlarmListFragment()
     }

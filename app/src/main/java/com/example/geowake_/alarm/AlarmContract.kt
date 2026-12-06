@@ -13,6 +13,7 @@ object AlarmContract {
     const val EXTRA_SNOOZE = "extra_snooze"
     const val EXTRA_TITLE = "extra_title"
     const val EXTRA_TEXT = "extra_text"
+    const val EXTRA_PLACE = "extra_place"
 
     const val NOTIFICATION_CHANNEL_ALARM = "geowake_alarm"
     const val NOTIFICATION_CHANNEL_PRE = "geowake_pre_alert"

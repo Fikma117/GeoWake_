@@ -52,6 +52,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -70,6 +71,9 @@ class MapFragment : Fragment() {
     /** Карта инициализирована и готова к работе. */
     private var mapReady = false
     private var hasCenteredOnUserLocation = false
+
+    /** Режим просмотра: только показать пользователю, где он находится. */
+    private var viewOnly = false
 
     // Ссылки на объекты карты
     private var mapObjectCollection: MapObjectCollection? = null
@@ -124,6 +128,10 @@ class MapFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        viewOnly = arguments
+            ?.let { PlacePickerContract.bundleToArgs(it).viewOnly }
+            ?: false
+
         // Проверка наличия ключа MapKit
         if (!isMapKitKeyValid()) {
             showNoMapKitKeyError()
@@ -135,6 +143,16 @@ class MapFragment : Fragment() {
         setupUI()
         observeViewModel()
         loadInitialState()
+
+        if (viewOnly) {
+            binding.toolbar.setTitle(R.string.map_title_view)
+            binding.toggleModeButton.visibility = View.GONE
+            binding.mapHint.visibility = View.GONE
+            // Экран «где я» бесполезен без геолокации — сразу просим доступ.
+            if (!viewModel.uiState.value.hasLocationPermission) {
+                requestLocationPermission()
+            }
+        }
     }
 
     private fun isMapKitKeyValid(): Boolean {
@@ -236,8 +254,11 @@ class MapFragment : Fragment() {
 
     private fun updateUI(state: MapUiState) {
         // Обновление видимости элементов
-        binding.searchContainer.visibility = if (state.isSearchMode) View.VISIBLE else View.GONE
-        binding.mapHint.visibility = if (!state.isSearchMode) View.VISIBLE else View.GONE
+        binding.searchContainer.visibility =
+            if (!viewOnly && state.isSearchMode) View.VISIBLE else View.GONE
+        binding.mapHint.visibility =
+            if (!viewOnly && !state.isSearchMode) View.VISIBLE else View.GONE
+        binding.toggleModeButton.visibility = if (viewOnly) View.GONE else View.VISIBLE
         binding.bottomPanel.visibility = if (state.showBottomPanel) View.VISIBLE else View.GONE
 
         // Обновление текста кнопки переключения режима
@@ -276,7 +297,7 @@ class MapFragment : Fragment() {
                 append(state.placeName)
                 append("\n")
             }
-            append(String.format("%.6f, %.6f", state.selectedLat, state.selectedLon))
+            append(String.format(Locale.US, "%.6f, %.6f", state.selectedLat, state.selectedLon))
             state.addressHint?.let {
                 append("\n")
                 append(it)
@@ -578,6 +599,7 @@ class MapFragment : Fragment() {
     }
 
     private fun confirmSelection() {
+        if (viewOnly) return
         val state = viewModel.uiState.value
         if (state.selectedLat == null || state.selectedLon == null) {
             showError(getString(R.string.map_error_no_place_selected))
@@ -603,6 +625,8 @@ class MapFragment : Fragment() {
         }
 
         override fun onMapLongTap(map: Map, point: Point) {
+            // В режиме просмотра место не выбирается.
+            if (viewOnly) return
             hasCenteredOnUserLocation = true
             viewModel.updatePlaceName(null)
             viewModel.updateAddress(null)

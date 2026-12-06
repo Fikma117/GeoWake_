@@ -72,6 +72,9 @@ class AlarmService : Service() {
                 AlarmNotifier.ringingNotification(this@AlarmService, alarm, offset)
             )
             soundPlayer?.play(alarm)
+            // Дублируем показ экрана звонка напрямую: так будильник
+            // открывается даже без разрешения на full-screen intent.
+            AlarmLauncher.openRingingScreen(this@AlarmService, alarm)
             scheduleAutoStop()
         }
     }

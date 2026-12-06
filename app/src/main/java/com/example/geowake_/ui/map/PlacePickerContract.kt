@@ -22,7 +22,9 @@ object PlacePickerContract {
         val lon: Double? = null,
         val radius: Int = 500,
         val addressHint: String? = null,
-        val placeName: String? = null
+        val placeName: String? = null,
+        /** Режим просмотра: карта только показывает, где находится пользователь. */
+        val viewOnly: Boolean = false
     )
 
     /**
@@ -43,15 +45,17 @@ object PlacePickerContract {
         putInt(KEY_RADIUS, args.radius)
         args.addressHint?.let { putString(KEY_ADDRESS_HINT, it) }
         args.placeName?.let { putString(KEY_PLACE_NAME, it) }
+        putBoolean(KEY_VIEW_ONLY, args.viewOnly)
     }
 
     /** Распаковка аргументов из Bundle */
     fun bundleToArgs(bundle: Bundle): Args = Args(
-        lat = bundle.getDouble(KEY_LAT).takeIf { it != 0.0 },
-        lon = bundle.getDouble(KEY_LON).takeIf { it != 0.0 },
-        radius = bundle.getInt(KEY_RADIUS, 500),
+        lat = bundle.getDouble(KEY_LAT).takeIf { bundle.containsKey(KEY_LAT) },
+        lon = bundle.getDouble(KEY_LON).takeIf { bundle.containsKey(KEY_LON) },
+        radius = bundle.getInt(KEY_RADIUS, 500).coerceIn(50, 5000),
         addressHint = bundle.getString(KEY_ADDRESS_HINT),
-        placeName = bundle.getString(KEY_PLACE_NAME)
+        placeName = bundle.getString(KEY_PLACE_NAME),
+        viewOnly = bundle.getBoolean(KEY_VIEW_ONLY, false)
     )
 
     /** Упаковка результата в Bundle */
@@ -64,16 +68,19 @@ object PlacePickerContract {
     }
 
     /** Распаковка результата из Bundle */
-    fun bundleToResult(bundle: Bundle): Result? = try {
-        Result(
-            lat = bundle.getDouble(KEY_LAT),
-            lon = bundle.getDouble(KEY_LON),
-            radius = bundle.getInt(KEY_RADIUS),
-            addressHint = bundle.getString(KEY_ADDRESS_HINT),
-            placeName = bundle.getString(KEY_PLACE_NAME)
-        )
-    } catch (e: Exception) {
-        null
+    fun bundleToResult(bundle: Bundle): Result? {
+        if (!bundle.containsKey(KEY_LAT) || !bundle.containsKey(KEY_LON)) return null
+        return try {
+            Result(
+                lat = bundle.getDouble(KEY_LAT),
+                lon = bundle.getDouble(KEY_LON),
+                radius = bundle.getInt(KEY_RADIUS, 500).coerceIn(50, 5000),
+                addressHint = bundle.getString(KEY_ADDRESS_HINT),
+                placeName = bundle.getString(KEY_PLACE_NAME)
+            )
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private const val KEY_LAT = "lat"
@@ -81,4 +88,5 @@ object PlacePickerContract {
     private const val KEY_RADIUS = "radius"
     private const val KEY_ADDRESS_HINT = "address_hint"
     private const val KEY_PLACE_NAME = "place_name"
+    private const val KEY_VIEW_ONLY = "view_only"
 }

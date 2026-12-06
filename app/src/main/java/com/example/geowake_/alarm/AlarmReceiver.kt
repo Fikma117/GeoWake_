@@ -44,6 +44,17 @@ class AlarmReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
+                // Основной сигнал пришёл — предупреждения «за N минут» больше не нужны.
+                alarm.reminderMinutes
+                    .filter { it > 0 }
+                    .distinct()
+                    .forEach { offset ->
+                        AlarmNotifier.cancel(
+                            context,
+                            AlarmNotifier.preNotificationId(alarm.id, offset)
+                        )
+                    }
+
                 AlarmLauncher.trigger(context, alarm, 0)
 
                 if (alarm.scheduleType == ScheduleType.TIME) {

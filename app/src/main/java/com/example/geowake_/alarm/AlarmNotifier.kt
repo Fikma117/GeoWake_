@@ -14,6 +14,7 @@ import com.example.geowake_.R
 import com.example.geowake_.ui.alarm.AlarmRingingActivity
 import com.example.geowake_.util.AlarmTextFormatter
 import com.geowake.data.entity.AlarmEntity
+import com.geowake.data.entity.ScheduleType
 
 /** Каналы и уведомления будильников. */
 object AlarmNotifier {
@@ -98,7 +99,7 @@ object AlarmNotifier {
     ) = NotificationCompat.Builder(context, AlarmContract.NOTIFICATION_CHANNEL_PRE)
         .setSmallIcon(R.drawable.ic_notification_alarm)
         .setContentTitle(context.getString(R.string.alarm_pre_title, offsetMinutes, alarm.title))
-        .setContentText(AlarmTextFormatter.placeLabel(alarm))
+        .setContentText(summaryText(context, alarm))
         .setCategory(NotificationCompat.CATEGORY_REMINDER)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
         .setAutoCancel(true)
@@ -136,17 +137,25 @@ object AlarmNotifier {
         if (offsetMinutes > 0) {
             return context.getString(R.string.alarm_pre_title, offsetMinutes, alarm.title)
         }
-        val place = AlarmTextFormatter.placeLabel(alarm)
         val type = AlarmTextFormatter.typeLabel(context, alarm)
-        return "$type · $place"
+        return "$type · ${summaryText(context, alarm)}"
     }
+
+    /** Для геозоны — место, для временного будильника — время. */
+    private fun summaryText(context: Context, alarm: AlarmEntity): String =
+        if (alarm.scheduleType == ScheduleType.TIME) {
+            AlarmTextFormatter.timeLabel(context, alarm)
+        } else {
+            AlarmTextFormatter.placeLabel(alarm)
+        }
 
     private fun ringingActivityIntent(context: Context, alarm: AlarmEntity): PendingIntent {
         val intent = Intent(context, AlarmRingingActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(AlarmContract.EXTRA_ALARM_ID, alarm.id)
             putExtra(AlarmContract.EXTRA_TITLE, alarm.title)
-            putExtra(AlarmContract.EXTRA_TEXT, AlarmTextFormatter.placeLabel(alarm))
+            putExtra(AlarmContract.EXTRA_TEXT, alarm.description.orEmpty())
+            putExtra(AlarmContract.EXTRA_PLACE, summaryText(context, alarm))
         }
         return PendingIntent.getActivity(
             context,
@@ -161,9 +170,16 @@ object AlarmNotifier {
             this.action = action
             putExtra(AlarmContract.EXTRA_ALARM_ID, alarmId)
         }
+        // Стабильные requestCode вместо hashCode(): у разных действий
+        // не будет случайных коллизий PendingIntent.
+        val actionCode = when (action) {
+            AlarmContract.ACTION_STOP -> 1
+            AlarmContract.ACTION_SNOOZE -> 2
+            else -> 3
+        }
         return PendingIntent.getService(
             context,
-            (alarmId * 100 + action.hashCode()).toInt(),
+            (alarmId * 10 + actionCode).toInt(),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

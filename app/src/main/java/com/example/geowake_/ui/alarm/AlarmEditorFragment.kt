@@ -153,6 +153,18 @@ class AlarmEditorFragment : Fragment() {
         binding.pickMapButton.setOnClickListener { openMapPicker() }
         binding.placeSearchButton.setOnClickListener { searchPlace() }
 
+        // Без этих слушателей введённые название и описание не попадали
+        // в AlarmDraft: сохранение всегда падало на «Укажите название».
+        binding.titleEditText.doAfterTextChanged { text ->
+            if (rendering) return@doAfterTextChanged
+            viewModel.update { it.copy(title = text?.toString().orEmpty()) }
+        }
+
+        binding.descriptionEditText.doAfterTextChanged { text ->
+            if (rendering) return@doAfterTextChanged
+            viewModel.update { it.copy(description = text?.toString().orEmpty()) }
+        }
+
         binding.placeEditText.doAfterTextChanged { text ->
             if (rendering) return@doAfterTextChanged
             viewModel.update { it.copy(addressHint = text?.toString().orEmpty()) }

@@ -19,7 +19,7 @@ object AlarmTimeCalculator {
 
         if (alarm.timeMode == TimeMode.RELATIVE) {
             val at = alarm.triggerAtMillis ?: return null
-            return at.takeIf { it > now + 1_000L }
+            return at.takeIf { it > now }
         }
 
         val minutes = alarm.fixedTimeMinutes ?: return null
@@ -40,7 +40,9 @@ object AlarmTimeCalculator {
                 .toInstant()
                 .toEpochMilli()
 
-            if (candidate > now + 1_000L) return candidate
+            // Строго больше now. Буфер в 1 секунду приводил к тому, что
+            // будильник, сохранённый в 07:59:59 на 08:00, переносился на сутки.
+            if (candidate > now) return candidate
         }
         return null
     }

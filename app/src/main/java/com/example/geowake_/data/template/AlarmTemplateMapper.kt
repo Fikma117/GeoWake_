@@ -64,7 +64,14 @@ object AlarmTemplateMapper {
                 isVibrate = obj.optBoolean("isVibrate", true),
                 isQuestEnabled = obj.optBoolean("isQuestEnabled", false),
                 reminderMinutes = obj.intList("reminderMinutes"),
-                daysOfWeek = obj.intList("daysOfWeek").ifEmpty { listOf(1, 2, 3, 4, 5, 6, 7) },
+                // Пустой массив — это осознанное «однократно», а не отсутствие
+                // поля в старом шаблоне. Поэтому подставляем все дни только
+                // когда поля действительно нет.
+                daysOfWeek = if (obj.has("daysOfWeek") && !obj.isNull("daysOfWeek")) {
+                    obj.intList("daysOfWeek")
+                } else {
+                    listOf(1, 2, 3, 4, 5, 6, 7)
+                },
                 timeWindowStart = obj.nullableInt("timeWindowStart"),
                 timeWindowEnd = obj.nullableInt("timeWindowEnd"),
                 scheduleType = obj.enumValue("scheduleType", ScheduleType.GEO),

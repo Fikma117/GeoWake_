@@ -18,6 +18,7 @@
     <string name="alarm_list_create">Новый будильник</string>
     <string name="alarm_list_create_short">Создать</string>
     <string name="alarm_list_templates">Шаблоны</string>
+    <string name="alarm_list_map">Открыть карту</string>
     <string name="alarm_list_delete_title">Удалить будильник?</string>
     <string name="alarm_list_delete_text">«%1$s» будет удалён без возможности восстановления.</string>
     <string name="alarm_deleted">Будильник удалён</string>
@@ -26,6 +27,8 @@
     <string name="alarm_exact_permission_title">Точные будильники ограничены</string>
     <string name="alarm_exact_permission_text">Разрешите приложению точные будильники, иначе срабатывание может сдвигаться на несколько минут.</string>
     <string name="alarm_exact_permission_open">Открыть настройки</string>
+    <string name="alarm_fullscreen_permission_title">Экран будильника заблокирован</string>
+    <string name="alarm_fullscreen_permission_text">Разрешите показ на весь экран, чтобы будильник открывался поверх заблокированного экрана. Без этого останется только уведомление.</string>
     <string name="alarm_notification_permission_text">Разрешите уведомления, чтобы видеть и останавливать будильники.</string>
 
     <!-- Шаблоны -->
@@ -158,6 +161,7 @@
 
     <!-- MapFragment -->
     <string name="map_title">Выберите место</string>
+    <string name="map_title_view">Где я</string>
     <string name="map_close">Закрыть</string>
     <string name="map_search_hint">Адрес или название места</string>
     <string name="map_search">Найти</string>

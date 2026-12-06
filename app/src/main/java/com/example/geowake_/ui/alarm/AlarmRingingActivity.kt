@@ -13,6 +13,7 @@ import com.example.geowake_.alarm.AlarmContract
 import com.example.geowake_.alarm.AlarmService
 import com.example.geowake_.databinding.ActivityAlarmRingingBinding
 import com.example.geowake_.util.AlarmTextFormatter
+import com.geowake.data.entity.ScheduleType
 import kotlinx.coroutines.launch
 
 /** Полноэкранный экран звонка с кнопками «Остановить» и «Отложить». */
@@ -33,21 +34,29 @@ class AlarmRingingActivity : AppCompatActivity() {
         alarmId = intent.getLongExtra(AlarmContract.EXTRA_ALARM_ID, 0L)
         val title = intent.getStringExtra(AlarmContract.EXTRA_TITLE) ?: getString(R.string.ringing_title)
         val text = intent.getStringExtra(AlarmContract.EXTRA_TEXT)
+        val place = intent.getStringExtra(AlarmContract.EXTRA_PLACE)
 
         binding.ringingTime.text = AlarmTextFormatter.formatTime(System.currentTimeMillis())
         binding.ringingTitle.text = title
         binding.ringingDescription.text = text.orEmpty()
-        binding.ringingPlace.text = text?.let { getString(R.string.ringing_place, it) }.orEmpty()
-        binding.ringingPlace.visibility = if (text.isNullOrBlank()) {
-            android.view.View.GONE
-        } else {
-            android.view.View.VISIBLE
-        }
+        binding.snoozeButton.text = getString(R.string.ringing_snooze, snoozeMinutes)
+        showPlace(place)
 
         binding.stopButton.setOnClickListener { stopAlarm() }
         binding.snoozeButton.setOnClickListener { snoozeAlarm() }
 
-        loadSnoozeMinutes()
+        loadAlarmDetails()
+    }
+
+    private fun showPlace(place: String?) {
+        binding.ringingPlace.text = place?.takeIf { it.isNotBlank() }?.let {
+            getString(R.string.ringing_place, it)
+        }.orEmpty()
+        binding.ringingPlace.visibility = if (place.isNullOrBlank()) {
+            android.view.View.GONE
+        } else {
+            android.view.View.VISIBLE
+        }
     }
 
     private fun showOverLockScreen() {
@@ -70,11 +79,25 @@ class AlarmRingingActivity : AppCompatActivity() {
         })
     }
 
-    private fun loadSnoozeMinutes() {
+    private fun loadAlarmDetails() {
         if (alarmId == 0L) return
         lifecycleScope.launch {
             val repository = (application as App).alarmRepository
             val alarm = repository.getById(alarmId) ?: return@launch
+
+            // Экран мог открыться по showIntent из AlarmClockInfo, где
+            // передаётся только id. Подтягиваем остальные данные из базы.
+            binding.ringingTitle.text = alarm.title
+            binding.ringingDescription.text = alarm.description.orEmpty()
+            // Для временного будильника показываем время, для геозоны — место.
+            showPlace(
+                if (alarm.scheduleType == ScheduleType.TIME) {
+                    AlarmTextFormatter.timeLabel(this@AlarmRingingActivity, alarm)
+                } else {
+                    AlarmTextFormatter.placeLabel(alarm)
+                }
+            )
+
             snoozeMinutes = alarm.snoozeMinutes.coerceIn(1, 60)
             binding.snoozeButton.text = getString(R.string.ringing_snooze, snoozeMinutes)
         }

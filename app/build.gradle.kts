@@ -51,24 +51,17 @@ android {
 }
 
 dependencies {
-    implementation(libs.androidx.activity.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.core.ktx)
-    implementation(libs.material)
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
-
-    // UI
+    implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.activity.ktx)
+    implementation(libs.androidx.constraintlayout)
+    implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.fragment.ktx)
     implementation(libs.material)
 
     // MVVM: ViewModel + LiveData
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.lifecycle.livedata.ktx)
-
-    // Список будильников и шаблонов
-    implementation(libs.recyclerview)
 
     // Room (кодогенерация через kapt)
     implementation(libs.room.runtime)
@@ -79,16 +72,6 @@ dependencies {
     implementation(libs.mapkit)
 
     testImplementation(libs.junit)
-    androidTestImplementation(libs.ext.junit)
-    androidTestImplementation(libs.espresso.core)
-
-
-
-        val fragment_version = "1.9.1"
-
-        // Java language implementation
-        implementation("androidx.fragment:fragment:$fragment_version")
-        // Kotlin
-        implementation("androidx.fragment:fragment-ktx:$fragment_version")
-
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
 }
