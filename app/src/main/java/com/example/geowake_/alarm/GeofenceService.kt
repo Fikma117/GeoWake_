@@ -23,11 +23,11 @@ import com.geowake.data.entity.ReminderMode
 import com.geowake.data.entity.TriggerType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executor
-import kotlin.math.max
 
 /**
  * Следит за геозонами, пока приложение в фоне.
@@ -46,6 +46,21 @@ class GeofenceService : Service(), LocationListener {
     private var alarms: List<AlarmEntity> = emptyList()
     private var receiverRegistered = false
     private var lastLocation: Location? = null
+
+    private var refreshJob: Job? = null
+    private var lastNotifiedCount = -1
+
+    /** Переиспользуемые буферы: distanceBetween не создаёт массив на каждый вызов. */
+    private val distanceBuffer = FloatArray(1)
+    private val speedDistanceBuffer = FloatArray(1)
+
+    /** Последняя точка для оценки скорости — в памяти, без записи в prefs каждые 5 с. */
+    private data class SpeedSample(val lat: Double, val lon: Double, val time: Long)
+    private val speedSamples = HashMap<Long, SpeedSample>()
+
+    /** Показанные pre-alert'ы: чтобы не сканировать весь prefs на каждый фикс. */
+    private val preAlertOffsets = HashMap<Long, MutableSet<Int>>()
+    private val preAlertsLoadedIds = HashSet<Long>()
 
     private val prefs by lazy {
         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -74,6 +89,9 @@ class GeofenceService : Service(), LocationListener {
             AlarmContract.NOTIFICATION_ID_GEOFENCE,
             AlarmNotifier.geofenceNotification(this, getString(com.example.geowake_.R.string.geo_notification_starting))
         )
+        // startForeground затёр текст уведомления на «запускается» —
+        // разрешаем refreshAlarms обновить его, даже если число будильников не изменилось.
+        lastNotifiedCount = -1
 
         if (!hasLocationPermission()) {
             AlarmNotifier.show(
@@ -96,10 +114,15 @@ class GeofenceService : Service(), LocationListener {
     }
 
     private fun refreshAlarms() {
-        scope.launch {
+        // Отменяем предыдущее обновление, чтобы результаты не гонялись друг с другом.
+        refreshJob?.cancel()
+        refreshJob = scope.launch {
             val repository = (application as App).alarmRepository
             alarms = repository.getActiveOnce()
                 .filter { it.scheduleType == ScheduleType.GEO }
+
+            pruneCaches()
+
             updateNotification()
             if (alarms.isEmpty()) {
                 stopSelf()
@@ -114,7 +137,20 @@ class GeofenceService : Service(), LocationListener {
         }
     }
 
+    /** Убирает из кэшей данные будильников, которых больше нет. */
+    private fun pruneCaches() {
+        if (speedSamples.isEmpty() && preAlertOffsets.isEmpty()) return
+        val ids = alarms.mapTo(HashSet(alarms.size)) { it.id }
+        speedSamples.keys.retainAll(ids)
+        preAlertOffsets.keys.retainAll(ids)
+        preAlertsLoadedIds.retainAll(ids)
+    }
+
     private fun updateNotification() {
+        // Счётчик меняется редко — не перестраиваем уведомление каждую минуту.
+        if (alarms.size == lastNotifiedCount) return
+        lastNotifiedCount = alarms.size
+
         val text = if (alarms.isEmpty()) {
             getString(com.example.geowake_.R.string.geo_notification_none)
         } else {
@@ -134,23 +170,7 @@ class GeofenceService : Service(), LocationListener {
     private fun startLocationUpdates() {
         if (receiverRegistered) return
 
-        val providers = buildList {
-            // Fused даёт самый быстрый и экономичный фикс на современных устройствах.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                locationManager.hasProvider(LocationManager.FUSED_PROVIDER)
-            ) {
-                add(LocationManager.FUSED_PROVIDER)
-            }
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                add(LocationManager.GPS_PROVIDER)
-            }
-            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                add(LocationManager.NETWORK_PROVIDER)
-            }
-            if (locationManager.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)) {
-                add(LocationManager.PASSIVE_PROVIDER)
-            }
-        }.distinct()
+        val providers = activeProviders()
 
         if (providers.isEmpty()) {
             AlarmNotifier.show(
@@ -192,6 +212,33 @@ class GeofenceService : Service(), LocationListener {
         scheduleQuickRecheck(8_000L)
     }
 
+    /**
+     * Один агрегирующий провайдер вместо четырёх одновременных подписок:
+     * FUSED уже объединяет GPS, Wi-Fi и датчики. Это заметно экономит батарею.
+     * Если FUSED недоступен — берём GPS + сеть, PASSIVE только как запасной.
+     */
+    private fun activeProviders(): List<String> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            locationManager.hasProvider(LocationManager.FUSED_PROVIDER)
+        ) {
+            return listOf(LocationManager.FUSED_PROVIDER)
+        }
+
+        val providers = mutableListOf<String>()
+        if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            providers += LocationManager.GPS_PROVIDER
+        }
+        if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+            providers += LocationManager.NETWORK_PROVIDER
+        }
+        if (providers.isEmpty() &&
+            locationManager.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)
+        ) {
+            providers += LocationManager.PASSIVE_PROVIDER
+        }
+        return providers
+    }
+
     /** Запрашивает актуальную точку, не дожидаясь следующего пассивного обновления. */
     private fun requestCurrentLocation(provider: String) {
         try {
@@ -220,30 +267,21 @@ class GeofenceService : Service(), LocationListener {
                 onLocationChanged(location)
             } else {
                 // Если точки всё ещё нет, пробуем запросить ещё раз.
-                val provider = providersForCurrentRequest().firstOrNull() ?: return@postDelayed
+                val provider = activeProviders().firstOrNull() ?: return@postDelayed
                 requestCurrentLocation(provider)
             }
         }, delayMs)
     }
 
     private fun bestLastKnownLocation(): Location? {
-        return providersForCurrentRequest()
+        return activeProviders()
             .mapNotNull { runCatching { locationManager.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.time }
     }
 
-    private fun providersForCurrentRequest(): List<String> = buildList {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            locationManager.hasProvider(LocationManager.FUSED_PROVIDER)
-        ) {
-            add(LocationManager.FUSED_PROVIDER)
-        }
-        if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) add(LocationManager.GPS_PROVIDER)
-        if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) add(LocationManager.NETWORK_PROVIDER)
-        if (locationManager.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)) add(LocationManager.PASSIVE_PROVIDER)
-    }.distinct()
-
     override fun onLocationChanged(location: Location) {
+        // Отбрасываем устаревшие фиксы, пришедшие после более свежих.
+        if (location.time < (lastLocation?.time ?: Long.MIN_VALUE)) return
         lastLocation = location
         if (alarms.isEmpty()) return
 
@@ -257,15 +295,14 @@ class GeofenceService : Service(), LocationListener {
         if (!AlarmTimeCalculator.isDayAllowed(alarm, now)) return
         if (!AlarmTimeCalculator.isInTimeWindow(alarm, now)) return
 
-        val results = FloatArray(1)
         Location.distanceBetween(
             location.latitude,
             location.longitude,
             alarm.lat,
             alarm.lon,
-            results
+            distanceBuffer
         )
-        val distance = results[0]
+        val distance = distanceBuffer[0]
         val inside = distance <= alarm.radius
         val insideKey = keyInside(alarm.id)
 
@@ -274,24 +311,26 @@ class GeofenceService : Service(), LocationListener {
         // «я на месте» уже выполнено — срабатываем сразу, иначе такой
         // будильник не сработает никогда, пока не выйти и не вернуться.
         if (!prefs.contains(insideKey)) {
-            prefs.edit().putBoolean(insideKey, inside).apply()
+            val editor = prefs.edit().putBoolean(insideKey, inside)
             resetPreAlertsIfNeeded(alarm.id, distance, alarm.radius)
             if (inside && alarm.triggerType == TriggerType.ENTER) {
                 val cooldownKey = keyTriggered(alarm.id)
                 val lastTriggered = prefs.getLong(cooldownKey, 0L)
                 if (now - lastTriggered > TRIGGER_COOLDOWN_MILLIS) {
-                    prefs.edit().putLong(cooldownKey, now).apply()
+                    editor.putLong(cooldownKey, now)
                     AlarmLauncher.trigger(this, alarm, 0)
                     clearPreAlerts(alarm.id)
                 }
             }
+            editor.apply()
             return
         }
 
         val wasInside = prefs.getBoolean(insideKey, false)
         if (inside != wasInside) {
-            prefs.edit().putBoolean(insideKey, inside).apply()
-            prefs.edit().putBoolean(keyPre(alarm.id, -1), false).apply()
+            val editor = prefs.edit()
+                .putBoolean(insideKey, inside)
+                .putBoolean(keyPre(alarm.id, -1), false)
 
             val matches = when (alarm.triggerType) {
                 TriggerType.ENTER -> inside
@@ -301,10 +340,11 @@ class GeofenceService : Service(), LocationListener {
             val cooldownKey = keyTriggered(alarm.id)
             val lastTriggered = prefs.getLong(cooldownKey, 0L)
             if (matches && now - lastTriggered > TRIGGER_COOLDOWN_MILLIS) {
-                prefs.edit().putLong(cooldownKey, now).apply()
+                editor.putLong(cooldownKey, now)
                 AlarmLauncher.trigger(this, alarm, 0)
                 clearPreAlerts(alarm.id)
             }
+            editor.apply()
         }
 
         if (!inside) {
@@ -315,10 +355,6 @@ class GeofenceService : Service(), LocationListener {
     }
 
     /**
-     * Предупреждение «за N минут»: оцениваем, сколько метров осталось
-     * до границы зоны при текущей скорости.
-     */
-        /**
      * Предупреждение о приближении: по ETA (в минутах) или по расстоянию.
      * ETA считается по текущей скорости GPS; если скорость недоступна —
      * по смещению между двумя последними точками; иначе берётся разумный
@@ -346,6 +382,7 @@ class GeofenceService : Service(), LocationListener {
 
         if (outsideBy <= thresholdMeters && !alreadyNotified) {
             prefs.edit().putBoolean(key, true).apply()
+            markPreAlertShown(alarm.id, thresholdMeters.toInt())
             AlarmNotifier.show(
                 this,
                 AlarmNotifier.preNotificationId(alarm.id, thresholdMeters.toInt()),
@@ -365,6 +402,7 @@ class GeofenceService : Service(), LocationListener {
 
         if (etaMinutes <= minutes && !alreadyNotified) {
             prefs.edit().putBoolean(key, true).apply()
+            markPreAlertShown(alarm.id, minutes)
             AlarmNotifier.show(
                 this,
                 AlarmNotifier.preNotificationId(alarm.id, minutes),
@@ -378,36 +416,35 @@ class GeofenceService : Service(), LocationListener {
 
     /**
      * Скорость в м/с: GPS -> оценка по перемещению -> последний известный fallback.
-     * Это даёт более честную ETA, чем фиксированная скорость.
+     * Это даёт более честную ETA, чем фиксированная скорость. Точка хранится
+     * в памяти: запись в SharedPreferences каждые 5 секунд только вредила батарее.
      */
     private fun resolveSpeedMps(alarmId: Long, location: Location): Float {
         val now = System.currentTimeMillis()
-        val lastLatKey = "last_lat_$alarmId"
-        val lastLonKey = "last_lon_$alarmId"
-        val lastTimeKey = "last_time_$alarmId"
-
-        val hasLast = prefs.contains(lastLatKey) && prefs.contains(lastLonKey) && prefs.contains(lastTimeKey)
-        val lastLat = prefs.getFloat(lastLatKey, 0f).toDouble()
-        val lastLon = prefs.getFloat(lastLonKey, 0f).toDouble()
-        val lastTime = prefs.getLong(lastTimeKey, 0L)
+        val previous = speedSamples[alarmId]
 
         var derivedSpeed: Float? = null
-        if (hasLast && now > lastTime) {
-            val results = FloatArray(1)
-            Location.distanceBetween(lastLat, lastLon, location.latitude, location.longitude, results)
-            val dtSec = ((now - lastTime).coerceAtLeast(1L)) / 1000f
-            val moved = results[0]
+        if (previous != null && now > previous.time) {
+            Location.distanceBetween(
+                previous.lat,
+                previous.lon,
+                location.latitude,
+                location.longitude,
+                speedDistanceBuffer
+            )
+            val dtSec = ((now - previous.time).coerceAtLeast(1L)) / 1000f
+            val moved = speedDistanceBuffer[0]
             // Игнорируем микродрожание GPS (< 15 м), чтобы ETA не скакала.
             if (moved >= 15f) {
                 derivedSpeed = (moved / dtSec).coerceIn(0.5f, 45f)
             }
         }
 
-        prefs.edit()
-            .putFloat(lastLatKey, location.latitude.toFloat())
-            .putFloat(lastLonKey, location.longitude.toFloat())
-            .putLong(lastTimeKey, now)
-            .apply()
+        speedSamples[alarmId] = SpeedSample(
+            lat = location.latitude,
+            lon = location.longitude,
+            time = now
+        )
 
         val gpsSpeed = if (location.hasSpeed() && location.speed >= 0.5f) {
             location.speed.coerceIn(0.5f, 45f)
@@ -424,23 +461,44 @@ class GeofenceService : Service(), LocationListener {
         }
     }
 
+    private fun markPreAlertShown(alarmId: Long, offset: Int) {
+        shownOffsets(alarmId).add(offset)
+    }
+
     private fun clearPreAlerts(alarmId: Long) {
+        val shown = shownOffsets(alarmId)
+        if (shown.isEmpty()) return
+
         val editor = prefs.edit()
-        prefs.all.keys
-            .filter { it.startsWith("pre_${alarmId}_") }
-            .forEach { key ->
-                editor.putBoolean(key, false)
-                // Сбрасываем не только флаг, но и уже показанное уведомление.
-                key.substringAfterLast('_').toIntOrNull()
-                    ?.takeIf { it > 0 }
-                    ?.let { offset ->
-                        AlarmNotifier.cancel(
-                            this,
-                            AlarmNotifier.preNotificationId(alarmId, offset)
-                        )
-                    }
+        shown.forEach { offset ->
+            editor.putBoolean(keyPre(alarmId, offset), false)
+            // Сбрасываем не только флаг, но и уже показанное уведомление.
+            if (offset > 0) {
+                AlarmNotifier.cancel(this, AlarmNotifier.preNotificationId(alarmId, offset))
             }
+        }
         editor.apply()
+        shown.clear()
+    }
+
+    /**
+     * Список показанных pre-alert'ов будильника. При первом обращении читается
+     * из prefs один раз, дальше живёт в памяти и не требует перебора всех ключей.
+     */
+    private fun shownOffsets(alarmId: Long): MutableSet<Int> {
+        preAlertOffsets[alarmId]?.let { return it }
+
+        val offsets = if (preAlertsLoadedIds.add(alarmId)) {
+            prefs.all.asSequence()
+                .map { (key, _) -> key }
+                .filter { it.startsWith("pre_${alarmId}_") }
+                .mapNotNull { it.substringAfterLast('_').toIntOrNull() }
+                .toMutableSet()
+        } else {
+            mutableSetOf()
+        }
+        preAlertOffsets[alarmId] = offsets
+        return offsets
     }
 
     private fun hasLocationPermission(): Boolean {
@@ -456,6 +514,7 @@ class GeofenceService : Service(), LocationListener {
     }
 
     override fun onDestroy() {
+        refreshJob?.cancel()
         handler.removeCallbacksAndMessages(null)
         runCatching { locationManager.removeUpdates(this) }
         receiverRegistered = false

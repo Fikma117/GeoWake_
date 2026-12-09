@@ -67,30 +67,34 @@ object AlarmNotifier {
         context: Context,
         alarm: AlarmEntity,
         offsetMinutes: Int
-    ) = NotificationCompat.Builder(context, AlarmContract.NOTIFICATION_CHANNEL_ALARM)
-        .setSmallIcon(R.drawable.ic_notification_alarm)
-        .setContentTitle(alarm.title)
-        .setContentText(ringingText(context, alarm, offsetMinutes))
-        .setStyle(NotificationCompat.BigTextStyle().bigText(ringingText(context, alarm, offsetMinutes)))
-        .setCategory(NotificationCompat.CATEGORY_ALARM)
-        .setPriority(NotificationCompat.PRIORITY_MAX)
-        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-        .setOngoing(true)
-        .setAutoCancel(false)
-        .setSound(null)
-        .setContentIntent(ringingActivityIntent(context, alarm))
-        .setFullScreenIntent(ringingActivityIntent(context, alarm), true)
-        .addAction(
-            R.drawable.ic_notification_stop,
-            context.getString(R.string.alarm_stop),
-            serviceAction(context, AlarmContract.ACTION_STOP, alarm.id)
-        )
-        .addAction(
-            R.drawable.ic_notification_snooze,
-            context.getString(R.string.alarm_snooze),
-            serviceAction(context, AlarmContract.ACTION_SNOOZE, alarm.id)
-        )
-        .build()
+    ): android.app.Notification {
+        // Текст нужен и в contentText, и в bigText — собираем его один раз.
+        val text = ringingText(context, alarm, offsetMinutes)
+        return NotificationCompat.Builder(context, AlarmContract.NOTIFICATION_CHANNEL_ALARM)
+            .setSmallIcon(R.drawable.ic_notification_alarm)
+            .setContentTitle(alarm.title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setSound(null)
+            .setContentIntent(ringingActivityIntent(context, alarm))
+            .setFullScreenIntent(ringingActivityIntent(context, alarm), true)
+            .addAction(
+                R.drawable.ic_notification_stop,
+                context.getString(R.string.alarm_stop),
+                serviceAction(context, AlarmContract.ACTION_STOP, alarm.id)
+            )
+            .addAction(
+                R.drawable.ic_notification_snooze,
+                context.getString(R.string.alarm_snooze),
+                serviceAction(context, AlarmContract.ACTION_SNOOZE, alarm.id)
+            )
+            .build()
+    }
 
     fun preAlertNotification(
         context: Context,

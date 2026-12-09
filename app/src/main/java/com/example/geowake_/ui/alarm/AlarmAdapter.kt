@@ -35,8 +35,12 @@ class AlarmAdapter(
         private val binding: ItemAlarmBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
+        private val context = binding.root.context
+        // Цвета ресурсов не меняются — читаем по одному разу на ViewHolder.
+        private val activeColor = context.getColor(R.color.accent)
+        private val inactiveColor = context.getColor(R.color.text_secondary)
+
         fun bind(alarm: AlarmEntity) {
-            val context = binding.root.context
             binding.titleText.text = alarm.title
 
             val schedule = AlarmTextFormatter.timeLabel(context, alarm)
@@ -62,13 +66,7 @@ class AlarmAdapter(
             } else {
                 context.getString(R.string.alarm_inactive)
             }
-            binding.nextText.setTextColor(
-                if (alarm.isActive) {
-                    context.getColor(R.color.accent)
-                } else {
-                    context.getColor(R.color.text_secondary)
-                }
-            )
+            binding.nextText.setTextColor(if (alarm.isActive) activeColor else inactiveColor)
 
             binding.accentBar.alpha = if (alarm.isActive) 1f else 0.25f
             binding.activeSwitch.setOnCheckedChangeListener(null)

@@ -23,10 +23,21 @@ class AlarmScheduler(
 
     suspend fun rescheduleAll() {
         val alarms = repository.getAllOnce()
-        alarms.forEach { cancel(it) }
+        // Активные отменяет сам schedule(), поэтому здесь только выключенные:
+        // вдвое меньше операций с PendingIntent при каждом сохранении.
+        alarms.filter { !it.isActive }.forEach { cancel(it) }
         alarms.filter { it.isActive }.forEach { schedule(it) }
 
         val hasGeo = alarms.any { it.isActive && it.scheduleType == ScheduleType.GEO }
+        GeofenceService.sync(context, hasGeo)
+    }
+
+    /**
+     * Лёгкая синхронизация геозон: нужна при включении/выключении будильника,
+     * когда менять время остальных будильников в AlarmManager не требуется.
+     */
+    suspend fun syncGeofences() {
+        val hasGeo = repository.getActiveOnce().any { it.scheduleType == ScheduleType.GEO }
         GeofenceService.sync(context, hasGeo)
     }
 

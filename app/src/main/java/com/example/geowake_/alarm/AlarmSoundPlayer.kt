@@ -57,7 +57,6 @@ class AlarmSoundPlayer(private val context: Context) {
             mediaPlayer.setAudioAttributes(attributes)
             mediaPlayer.setDataSource(context, uri)
             mediaPlayer.isLooping = true
-            mediaPlayer.prepare()
 
             val volume = when (alarm.soundMode) {
                 SoundMode.DRIVER -> 1f
@@ -73,10 +72,25 @@ class AlarmSoundPlayer(private val context: Context) {
                 }
             }
 
-            mediaPlayer.start()
+            mediaPlayer.setOnPreparedListener { prepared ->
+                // Пользователь мог уже нажать «Стоп» — тогда плеер уже чужой.
+                if (player === prepared) {
+                    runCatching { prepared.start() }
+                }
+            }
+            mediaPlayer.setOnErrorListener { failed, _, _ ->
+                if (player === failed) player = null
+                runCatching { failed.release() }
+                fallbackRingtone(audioManager, headphones)
+                true
+            }
+
             player = mediaPlayer
+            // prepareAsync вместо prepare: разбор аудиофайла не блокирует main thread.
+            mediaPlayer.prepareAsync()
         } catch (e: Exception) {
             Log.w(TAG, "Не удалось воспроизвести звук будильника", e)
+            if (player === mediaPlayer) player = null
             mediaPlayer.release()
             fallbackRingtone(audioManager, headphones)
         }
@@ -96,11 +110,21 @@ class AlarmSoundPlayer(private val context: Context) {
             )
             mediaPlayer.setDataSource(context, uri)
             mediaPlayer.isLooping = true
-            mediaPlayer.prepare()
-            mediaPlayer.start()
+            mediaPlayer.setOnPreparedListener { prepared ->
+                if (player === prepared) {
+                    runCatching { prepared.start() }
+                }
+            }
+            mediaPlayer.setOnErrorListener { failed, _, _ ->
+                if (player === failed) player = null
+                runCatching { failed.release() }
+                true
+            }
             player = mediaPlayer
+            mediaPlayer.prepareAsync()
         } catch (e: Exception) {
             Log.w(TAG, "Fallback-звук тоже недоступен", e)
+            if (player === mediaPlayer) player = null
             mediaPlayer.release()
         }
     }

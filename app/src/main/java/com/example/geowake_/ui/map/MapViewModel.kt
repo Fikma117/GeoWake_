@@ -1,12 +1,10 @@
 package com.example.geowake_.ui.map
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /**
  * ViewModel для экрана выбора места на карте.
@@ -73,9 +71,7 @@ class MapViewModel : ViewModel() {
 
     /** Показывает ошибку */
     fun showError(message: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(errorMessage = message) }
-        }
+        _uiState.update { it.copy(errorMessage = message) }
     }
 
     /** Очищает ошибку */

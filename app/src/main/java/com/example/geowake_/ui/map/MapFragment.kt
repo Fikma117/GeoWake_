@@ -17,8 +17,10 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.setFragmentResult
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.geowake_.BuildConfig
 import com.example.geowake_.R
 import com.example.geowake_.databinding.FragmentMapBinding
@@ -246,8 +248,11 @@ class MapFragment : Fragment() {
 
     private fun observeViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.uiState.collect { state ->
-                updateUI(state)
+            // Собираем состояние только пока экран виден: в фоне не тратим кадры.
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.uiState.collect { state ->
+                    updateUI(state)
+                }
             }
         }
     }
@@ -267,18 +272,26 @@ class MapFragment : Fragment() {
         } else {
             getString(R.string.map_mode_search)
         }
-        binding.toggleModeButton.text = modeText
+        if (binding.toggleModeButton.text?.toString() != modeText) {
+            binding.toggleModeButton.text = modeText
+        }
 
         // Слайдер и подпись радиуса всегда соответствуют состоянию
         val radiusValue = state.selectedRadius.toFloat()
         if (binding.radiusSlider.value != radiusValue) {
             binding.radiusSlider.value = radiusValue
         }
-        binding.radiusValue.text = getString(R.string.map_radius_meters, state.selectedRadius)
+        val radiusText = getString(R.string.map_radius_meters, state.selectedRadius)
+        if (binding.radiusValue.text?.toString() != radiusText) {
+            binding.radiusValue.text = radiusText
+        }
 
         // Обновление информации о месте
         if (state.selectedLat != null && state.selectedLon != null) {
-            binding.selectedPlaceInfo.text = buildPlaceInfo(state)
+            val placeInfo = buildPlaceInfo(state)
+            if (binding.selectedPlaceInfo.text?.toString() != placeInfo) {
+                binding.selectedPlaceInfo.text = placeInfo
+            }
         }
 
         // Обновление состояния загрузки
@@ -565,17 +578,17 @@ class MapFragment : Fragment() {
     /** Короткая анимация появления метки. */
     private fun pulsePlacemark(placemark: PlacemarkMapObject) {
         pulseAnimator?.cancel()
+        // Один стиль на всю анимацию вместо нового объекта в каждом кадре.
+        val iconStyle = IconStyle().apply {
+            setAnchor(PointF(0.5f, 1f))
+            setScale(1f)
+        }
         pulseAnimator = ValueAnimator.ofFloat(0.75f, 1.25f, 1f).apply {
             duration = 350L
             interpolator = OvershootInterpolator()
             addUpdateListener { animator ->
-                val scale = animator.animatedValue as Float
-                placemark.setIconStyle(
-                    IconStyle().apply {
-                        setAnchor(PointF(0.5f, 1f))
-                        setScale(scale)
-                    }
-                )
+                iconStyle.setScale(animator.animatedValue as Float)
+                placemark.setIconStyle(iconStyle)
             }
             start()
         }
@@ -584,14 +597,17 @@ class MapFragment : Fragment() {
     private fun updateRadiusCircle(radius: Int) {
         val collection = mapObjectCollection ?: return
         val center = selectedPlacemark?.geometry ?: return
+        val circle = Circle(center, radius.toFloat())
 
-        // Удаляем предыдущий круг
-        radiusCircle?.let { collection.remove(it) }
+        // При движении слайдера меняем геометрию существующего круга,
+        // а не удаляем/создаём объект на каждое событие.
+        radiusCircle?.let {
+            it.geometry = circle
+            return
+        }
 
         // В MapKit 4.x стиль круга задаётся на самом объекте, а радиус — Float.
-        radiusCircle = collection.addCircle(
-            Circle(center, radius.toFloat())
-        ).apply {
+        radiusCircle = collection.addCircle(circle).apply {
             fillColor = Color.argb(30, 180, 245, 49) // Полупрозрачный лаймовый
             strokeColor = Color.argb(180, 180, 245, 49) // Лаймовый контур
             strokeWidth = 2f

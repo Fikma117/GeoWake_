@@ -45,6 +45,9 @@ class AlarmEditorFragment : Fragment() {
     private var rendering = false
     private val soundModes = listOf(SoundMode.STANDARD, SoundMode.DRIVER, SoundMode.GENTLE)
 
+    /** Последний отрисованный черновик — чтобы не перерисовывать форму на каждый символ. */
+    private var lastRenderedDraft: AlarmDraft? = null
+
     private val ringtoneLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -359,19 +362,32 @@ class AlarmEditorFragment : Fragment() {
     }
 
     private fun render(draft: AlarmDraft) {
+        val previous = lastRenderedDraft
+        lastRenderedDraft = draft
+
         rendering = true
         try {
-            binding.toolbar.setTitle(
-                if (draft.id == 0L) R.string.editor_title_new else R.string.editor_title_edit
-            )
-            binding.deleteButton.isVisible = draft.id != 0L
+            if (previous?.id != draft.id) {
+                binding.toolbar.setTitle(
+                    if (draft.id == 0L) R.string.editor_title_new else R.string.editor_title_edit
+                )
+                binding.deleteButton.isVisible = draft.id != 0L
+            }
 
+            // Текстовые поля синхронизируем всегда: пользователь печатает именно в них.
             if (binding.titleEditText.text?.toString() != draft.title) {
                 binding.titleEditText.setText(draft.title)
             }
             if (binding.descriptionEditText.text?.toString() != draft.description) {
                 binding.descriptionEditText.setText(draft.description)
             }
+            if (binding.placeEditText.text?.toString() != draft.addressHint) {
+                binding.placeEditText.setText(draft.addressHint)
+            }
+
+            // Ввод текста не меняет ни переключатели, ни слайдеры, ни подписи —
+            // выходим, не трогая остальные view и не вызывая лишних layout-проходов.
+            if (previous != null && !hasStructuralChanges(previous, draft)) return
 
             val scheduleButton = if (draft.scheduleType == ScheduleType.GEO) {
                 R.id.scheduleGeoButton
@@ -393,9 +409,6 @@ class AlarmEditorFragment : Fragment() {
                 binding.triggerTypeGroup.check(triggerButton)
             }
 
-            if (binding.placeEditText.text?.toString() != draft.addressHint) {
-                binding.placeEditText.setText(draft.addressHint)
-            }
             binding.placeCoordsText.text = if (draft.hasPlace) {
                 getString(R.string.editor_place_selected, draft.lat, draft.lon)
             } else {
@@ -492,6 +505,33 @@ class AlarmEditorFragment : Fragment() {
             rendering = false
         }
     }
+
+    /**
+     * Меняются ли поля, влияющие на переключатели, слайдеры, подписи и видимость
+     * секций. Название/описание/адрес сюда не входят — их достаточно обновить в EditText.
+     */
+    private fun hasStructuralChanges(previous: AlarmDraft, current: AlarmDraft): Boolean =
+        previous.id != current.id ||
+            previous.scheduleType != current.scheduleType ||
+            previous.triggerType != current.triggerType ||
+            previous.hasPlace != current.hasPlace ||
+            previous.lat != current.lat ||
+            previous.lon != current.lon ||
+            previous.radius != current.radius ||
+            previous.timeMode != current.timeMode ||
+            previous.fixedHour != current.fixedHour ||
+            previous.fixedMinute != current.fixedMinute ||
+            previous.relativeMinutes != current.relativeMinutes ||
+            previous.days != current.days ||
+            previous.type != current.type ||
+            previous.soundMode != current.soundMode ||
+            previous.isVibrate != current.isVibrate ||
+            previous.reminderMode != current.reminderMode ||
+            previous.reminderMinutes != current.reminderMinutes ||
+            previous.reminderDistanceMeters != current.reminderDistanceMeters ||
+            previous.snoozeMinutes != current.snoozeMinutes ||
+            previous.windowStart != current.windowStart ||
+            previous.windowEnd != current.windowEnd
 
     private fun setChipChecked(chip: com.google.android.material.chip.Chip, checked: Boolean) {
         if (chip.isChecked != checked) {
@@ -696,6 +736,8 @@ class AlarmEditorFragment : Fragment() {
 
     override fun onDestroyView() {
         placeSearch.cancel()
+        // View уничтожена — следующий render обязан заполнить её заново.
+        lastRenderedDraft = null
         _binding = null
         super.onDestroyView()
     }

@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.geowake_.databinding.BottomSheetTemplatesBinding
 import com.example.geowake_.databinding.ItemTemplateBinding
 import com.example.geowake_.util.AlarmTextFormatter
+import com.geowake.data.entity.AlarmEntity
 import com.geowake.data.entity.TemplateEntity
 import com.geowake.data.template.AlarmTemplateMapper
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -73,6 +74,9 @@ class TemplatesBottomSheet : BottomSheetDialogFragment() {
         private val onDelete: (TemplateEntity) -> Unit
     ) : ListAdapter<TemplateEntity, TemplateAdapter.TemplateViewHolder>(DIFF) {
 
+        /** JSON шаблона неизменен — разбираем один раз, а не при каждом бинде. */
+        private val parsedTemplates = HashMap<Long, AlarmEntity?>()
+
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TemplateViewHolder {
             val binding = ItemTemplateBinding.inflate(
                 LayoutInflater.from(parent.context),
@@ -83,7 +87,14 @@ class TemplatesBottomSheet : BottomSheetDialogFragment() {
         }
 
         override fun onBindViewHolder(holder: TemplateViewHolder, position: Int) {
-            holder.bind(getItem(position))
+            val template = getItem(position)
+            val alarm = if (parsedTemplates.containsKey(template.id)) {
+                parsedTemplates[template.id]
+            } else {
+                AlarmTemplateMapper.fromJson(template.dataJson)
+                    .also { parsedTemplates[template.id] = it }
+            }
+            holder.bind(template, alarm)
         }
 
         class TemplateViewHolder(
@@ -92,10 +103,9 @@ class TemplatesBottomSheet : BottomSheetDialogFragment() {
             private val onDelete: (TemplateEntity) -> Unit
         ) : RecyclerView.ViewHolder(binding.root) {
 
-            fun bind(template: TemplateEntity) {
+            fun bind(template: TemplateEntity, alarm: AlarmEntity?) {
                 val context = binding.root.context
                 binding.nameText.text = template.name
-                val alarm = AlarmTemplateMapper.fromJson(template.dataJson)
                 binding.detailsText.text = if (alarm != null) {
                     val schedule = AlarmTextFormatter.timeLabel(context, alarm)
                     val days = AlarmTextFormatter.daysLabel(context, alarm)

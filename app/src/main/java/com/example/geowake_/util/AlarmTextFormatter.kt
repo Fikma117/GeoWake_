@@ -17,12 +17,22 @@ import java.util.Locale
 /** Человекочитаемые подписи для списка и редактора будильников. */
 object AlarmTextFormatter {
 
+    /** Форматтеры неизменяемы и потокобезопасны — создаём один раз на процесс. */
     private val timeFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    private val dateFormatter: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.forLanguageTag("ru-RU"))
 
     fun formatTime(minutesFromMidnight: Int): String {
         val hour = (minutesFromMidnight / 60).coerceIn(0, 23)
         val minute = (minutesFromMidnight % 60).coerceIn(0, 59)
-        return "%02d:%02d".format(hour, minute)
+        // Без String.format: он парсит шаблон и создаёт Formatter на каждый вызов.
+        return buildString(5) {
+            if (hour < 10) append('0')
+            append(hour)
+            append(':')
+            if (minute < 10) append('0')
+            append(minute)
+        }
     }
 
     fun formatTime(millis: Long): String =
@@ -34,7 +44,7 @@ object AlarmTextFormatter {
     fun formatDate(millis: Long): String =
         Instant.ofEpochMilli(millis)
             .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale("ru", "RU")))
+            .format(dateFormatter)
 
     fun timeLabel(context: Context, alarm: AlarmEntity): String = when {
         alarm.scheduleType == ScheduleType.TIME && alarm.timeMode == TimeMode.RELATIVE -> {
@@ -63,13 +73,18 @@ object AlarmTextFormatter {
     }
 
     fun daysLabel(context: Context, alarm: AlarmEntity): String {
-        val days = alarm.daysOfWeek.sorted()
+        val days = alarm.daysOfWeek
         return when {
             days.isEmpty() -> context.getString(R.string.alarm_days_once)
             days.size == 7 -> context.getString(R.string.alarm_days_every_day)
-            days == listOf(1, 2, 3, 4, 5) -> context.getString(R.string.alarm_days_weekdays)
-            days == listOf(6, 7) -> context.getString(R.string.alarm_days_weekends)
-            else -> days.joinToString(", ") { dayName(it) }
+            // Частые случаи проверяем по множеству, не сортируя список.
+            days.size == 5 && days.all { it in 1..5 } ->
+                context.getString(R.string.alarm_days_weekdays)
+
+            days.size == 2 && days.all { it == 6 || it == 7 } ->
+                context.getString(R.string.alarm_days_weekends)
+
+            else -> days.sorted().joinToString(", ") { dayName(it) }
         }
     }
 
@@ -113,7 +128,8 @@ object AlarmTextFormatter {
         val address = alarm.addressHint?.takeIf { it.isNotBlank() }
         if (address != null) return address
         if (alarm.lat != 0.0 || alarm.lon != 0.0) {
-            return "%.5f, %.5f".format(alarm.lat, alarm.lon)
+            // Locale.US — стабильный формат с точкой, независимо от языка системы.
+            return String.format(Locale.US, "%.5f, %.5f", alarm.lat, alarm.lon)
         }
         return "Место не выбрано"
     }

@@ -33,6 +33,9 @@ class AlarmListFragment : Fragment() {
     private val viewModel: AlarmListViewModel by viewModels()
     private var latestAlarms: List<AlarmEntity> = emptyList()
 
+    /** Проверяем разрешения один раз на загрузку списка, а не на каждое изменение. */
+    private var permissionsChecked = false
+
     private val adapter = AlarmAdapter(
         onOpen = { alarm -> openEditor(alarm.id) },
         onToggle = { alarm, active -> viewModel.setActive(alarm, active) },
@@ -52,6 +55,7 @@ class AlarmListFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         binding.alarmList.layoutManager = LinearLayoutManager(requireContext())
+        binding.alarmList.setHasFixedSize(true)
         binding.alarmList.adapter = adapter
         binding.addButton.setOnClickListener { openEditor(0L) }
         binding.emptyCreateButton.setOnClickListener { openEditor(0L) }
@@ -76,8 +80,12 @@ class AlarmListFragment : Fragment() {
             binding.emptyState.isVisible = alarms.isEmpty()
             binding.alarmList.isVisible = alarms.isNotEmpty()
             // Первый onResume может сработать раньше, чем LiveData отдаст
-            // список из Room. Поэтому проверяем разрешения и здесь.
-            maybeAskPermissions()
+            // список из Room. Поэтому проверяем разрешения и здесь — но только
+            // для первой порции данных, чтобы не дёргать систему при каждом тумблере.
+            if (!permissionsChecked) {
+                permissionsChecked = true
+                maybeAskPermissions()
+            }
         }
 
         childFragmentManager.setFragmentResultListener(
@@ -219,6 +227,7 @@ class AlarmListFragment : Fragment() {
 
     override fun onDestroyView() {
         binding.alarmList.adapter = null
+        permissionsChecked = false
         _binding = null
         super.onDestroyView()
     }

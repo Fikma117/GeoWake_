@@ -49,7 +49,13 @@ class AlarmListViewModel(application: Application) : AndroidViewModel(applicatio
             }
 
             repository.update(updated)
-            scheduler.rescheduleAll()
+            // Геозоне не нужен AlarmManager: достаточно обновить состояние сервиса.
+            // Временным будильникам нужен полный перепланировщик.
+            if (updated.scheduleType == ScheduleType.GEO) {
+                scheduler.syncGeofences()
+            } else {
+                scheduler.rescheduleAll()
+            }
         }
     }
 
