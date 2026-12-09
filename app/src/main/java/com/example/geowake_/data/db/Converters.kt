@@ -3,6 +3,7 @@ package com.geowake.data.db
 import androidx.room.TypeConverter
 import com.geowake.data.entity.AlarmType
 import com.geowake.data.entity.AutoAction
+import com.geowake.data.entity.ReminderMode
 import com.geowake.data.entity.ScheduleType
 import com.geowake.data.entity.SoundMode
 import com.geowake.data.entity.TimeMode
@@ -68,6 +69,12 @@ class Converters {
 
     @TypeConverter
     fun toTimeMode(value: String): TimeMode = TimeMode.valueOf(value)
+
+    @TypeConverter
+    fun fromReminderMode(value: ReminderMode): String = value.name
+
+    @TypeConverter
+    fun toReminderMode(value: String): ReminderMode = ReminderMode.valueOf(value)
 
     private companion object {
         const val SEPARATOR = ","

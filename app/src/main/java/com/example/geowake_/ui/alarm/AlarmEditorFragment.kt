@@ -96,7 +96,7 @@ class AlarmEditorFragment : Fragment() {
         setupSchedule()
         setupDays()
         setupHow()
-        setupRepeat()
+        setupReminder()
         setupActions()
 
         val alarmId = arguments?.getLong(ARG_ALARM_ID, 0L) ?: 0L
@@ -278,28 +278,34 @@ class AlarmEditorFragment : Fragment() {
         }
     }
 
-    private fun setupRepeat() {
-        val chips = mapOf(
-            1 to binding.repeat1,
-            2 to binding.repeat2,
-            3 to binding.repeat3,
-            5 to binding.repeat5,
-            10 to binding.repeat10,
-            15 to binding.repeat15,
-            30 to binding.repeat30,
-            60 to binding.repeat60
-        )
-        chips.forEach { (minutes, chip) ->
-            chip.setOnCheckedChangeListener { _, checked ->
-                if (rendering) return@setOnCheckedChangeListener
-                viewModel.update { draft ->
-                    draft.copy(
-                        reminderMinutes = if (checked) {
-                            draft.reminderMinutes + minutes
-                        } else {
-                            draft.reminderMinutes - minutes
-                        }
-                    )
+    private fun setupReminder() {
+        val group = binding.reminderModeGroup
+        group.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked || rendering) return@addOnButtonCheckedListener
+            val mode = if (checkedId == R.id.reminderModeDistanceButton) {
+                com.geowake.data.entity.ReminderMode.DISTANCE
+            } else {
+                com.geowake.data.entity.ReminderMode.TIME
+            }
+            viewModel.update {
+                it.copy(
+                    reminderMode = mode,
+                    reminderMinutes = if (mode == com.geowake.data.entity.ReminderMode.TIME)
+                        setOf(it.reminderMinutes.firstOrNull() ?: 5) else it.reminderMinutes
+                )
+            }
+            val d = viewModel.draft.value
+            renderReminderMode(mode, d?.reminderMinutes?.firstOrNull() ?: 5, d?.reminderDistanceMeters ?: 500)
+        }
+
+        binding.reminderValueEditText.doAfterTextChanged { text ->
+            if (rendering) return@doAfterTextChanged
+            val value = text?.toString()?.toIntOrNull() ?: return@doAfterTextChanged
+            viewModel.update { draft ->
+                if (draft.reminderMode == com.geowake.data.entity.ReminderMode.DISTANCE) {
+                    draft.copy(reminderDistanceMeters = value.coerceIn(100, 10000))
+                } else {
+                    draft.copy(reminderMinutes = setOf(value.coerceIn(1, 120)))
                 }
             }
         }
@@ -307,7 +313,28 @@ class AlarmEditorFragment : Fragment() {
         binding.snoozeEditText.doAfterTextChanged { text ->
             if (rendering) return@doAfterTextChanged
             val minutes = text?.toString()?.toIntOrNull() ?: 5
-            viewModel.update { it.copy(snoozeMinutes = minutes) }
+            viewModel.update { it.copy(snoozeMinutes = minutes.coerceIn(1, 60)) }
+        }
+    }
+
+    private fun renderReminderMode(
+        mode: com.geowake.data.entity.ReminderMode,
+        minutes: Int,
+        distanceMeters: Int
+    ) {
+        val isDistance = mode == com.geowake.data.entity.ReminderMode.DISTANCE
+        // По расстоянию: показываем радиус. По времени: показываем ETA и радиус как резервный.
+        binding.etaContainer.isVisible = !isDistance
+        binding.radiusContainer.isVisible = true
+        binding.radiusFallbackLabel.isVisible = !isDistance
+        binding.radiusFallbackHint.isVisible = !isDistance
+
+        binding.reminderValueInputLayout.hint = getString(R.string.editor_reminder_time_hint)
+        binding.reminderValueHintText.setText(R.string.editor_reminder_time_help)
+
+        val desired = if (isDistance) distanceMeters.toString() else minutes.toString()
+        if (binding.reminderValueEditText.text?.toString() != desired) {
+            binding.reminderValueEditText.setText(desired)
         }
     }
 
@@ -315,14 +342,11 @@ class AlarmEditorFragment : Fragment() {
         binding.saveButton.setOnClickListener { viewModel.save() }
         binding.deleteButton.setOnClickListener { confirmDelete() }
         binding.saveTemplateButton.setOnClickListener { showTemplateNameDialog() }
-
         setupCollapsibleSections()
     }
 
-    /** Сворачивает второстепенные настройки, чтобы экран не выглядел перегруженным. */
-        /** Сворачивает второстепенные настройки, чтобы экран не выглядел перегруженным. */
     private fun setupCollapsibleSections() {
-        fun bindToggle(header: View, content: View, icon: android.widget.TextView) {
+        fun bindToggle(header: android.view.View, content: android.view.View, icon: android.widget.TextView) {
             header.setOnClickListener {
                 val expanded = content.isVisible
                 content.isVisible = !expanded
@@ -332,10 +356,9 @@ class AlarmEditorFragment : Fragment() {
         bindToggle(binding.whenHeader, binding.whenContent, binding.whenExpandIcon)
         bindToggle(binding.howHeader, binding.howContent, binding.howExpandIcon)
         bindToggle(binding.daysHeader, binding.daysContent, binding.daysExpandIcon)
-        bindToggle(binding.repeatHeader, binding.repeatContent, binding.repeatExpandIcon)
     }
 
-private fun render(draft: AlarmDraft) {
+    private fun render(draft: AlarmDraft) {
         rendering = true
         try {
             binding.toolbar.setTitle(
@@ -443,14 +466,16 @@ private fun render(draft: AlarmDraft) {
                 binding.vibrateSwitch.isChecked = draft.isVibrate
             }
 
-            setChipChecked(binding.repeat1, 1 in draft.reminderMinutes)
-            setChipChecked(binding.repeat2, 2 in draft.reminderMinutes)
-            setChipChecked(binding.repeat3, 3 in draft.reminderMinutes)
-            setChipChecked(binding.repeat5, 5 in draft.reminderMinutes)
-            setChipChecked(binding.repeat10, 10 in draft.reminderMinutes)
-            setChipChecked(binding.repeat15, 15 in draft.reminderMinutes)
-            setChipChecked(binding.repeat30, 30 in draft.reminderMinutes)
-            setChipChecked(binding.repeat60, 60 in draft.reminderMinutes)
+            val reminderMode = draft.reminderMode
+        binding.reminderModeGroup.check(
+            if (reminderMode == com.geowake.data.entity.ReminderMode.DISTANCE) R.id.reminderModeDistanceButton
+            else R.id.reminderModeTimeButton
+        )
+        renderReminderMode(
+            reminderMode,
+            draft.reminderMinutes.firstOrNull() ?: 5,
+            draft.reminderDistanceMeters
+        )
 
             if (binding.snoozeEditText.text?.toString() != draft.snoozeMinutes.toString()) {
                 binding.snoozeEditText.setText(draft.snoozeMinutes.toString())

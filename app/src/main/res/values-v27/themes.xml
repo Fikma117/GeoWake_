@@ -2,6 +2,6 @@
     <!-- windowLightNavigationBar появился в API 27, поэтому выносим его
          в квалифицированную папку, чтобы не ломать запуск на API 26. -->
     <style name="Theme.GeoWake" parent="Base.Theme.GeoWake">
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

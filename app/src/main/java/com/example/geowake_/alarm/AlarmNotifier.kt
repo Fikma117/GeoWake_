@@ -106,6 +106,36 @@ object AlarmNotifier {
         .setContentIntent(ringingActivityIntent(context, alarm))
         .build()
 
+    fun preAlertNotificationByEta(
+        context: Context,
+        alarm: AlarmEntity,
+        etaMinutes: Float,
+        thresholdMinutes: Int
+    ) = NotificationCompat.Builder(context, AlarmContract.NOTIFICATION_CHANNEL_PRE)
+        .setSmallIcon(R.drawable.ic_notification_alarm)
+        .setContentTitle(context.getString(R.string.alarm_pre_eta_title, etaMinutes.toInt().coerceAtLeast(1), alarm.title))
+        .setContentText(context.getString(R.string.alarm_pre_eta_text, thresholdMinutes, summaryText(context, alarm)))
+        .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setAutoCancel(true)
+        .setContentIntent(ringingActivityIntent(context, alarm))
+        .build()
+
+    fun preAlertNotificationByDistance(
+        context: Context,
+        alarm: AlarmEntity,
+        outsideByMeters: Float,
+        thresholdMeters: Int
+    ) = NotificationCompat.Builder(context, AlarmContract.NOTIFICATION_CHANNEL_PRE)
+        .setSmallIcon(R.drawable.ic_notification_alarm)
+        .setContentTitle(context.getString(R.string.alarm_pre_distance_title, outsideByMeters.toInt(), alarm.title))
+        .setContentText(context.getString(R.string.alarm_pre_distance_text, thresholdMeters, summaryText(context, alarm)))
+        .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setAutoCancel(true)
+        .setContentIntent(ringingActivityIntent(context, alarm))
+        .build()
+
     fun geofenceNotification(context: Context, text: String) =
         NotificationCompat.Builder(context, AlarmContract.NOTIFICATION_CHANNEL_GEOFENCE)
             .setSmallIcon(R.drawable.ic_notification_alarm)

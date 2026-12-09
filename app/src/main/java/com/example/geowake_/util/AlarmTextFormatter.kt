@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.geowake_.R
 import com.geowake.data.entity.AlarmEntity
 import com.geowake.data.entity.AlarmType
+import com.geowake.data.entity.ReminderMode
 import com.geowake.data.entity.ScheduleType
 import com.geowake.data.entity.SoundMode
 import com.geowake.data.entity.TimeMode
@@ -11,6 +12,7 @@ import com.geowake.data.entity.TriggerType
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Человекочитаемые подписи для списка и редактора будильников. */
 object AlarmTextFormatter {
@@ -32,7 +34,7 @@ object AlarmTextFormatter {
     fun formatDate(millis: Long): String =
         Instant.ofEpochMilli(millis)
             .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("d MMM, HH:mm"))
+            .format(DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale("ru", "RU")))
 
     fun timeLabel(context: Context, alarm: AlarmEntity): String = when {
         alarm.scheduleType == ScheduleType.TIME && alarm.timeMode == TimeMode.RELATIVE -> {
@@ -83,6 +85,11 @@ object AlarmTextFormatter {
     }
 
     fun repeatLabel(context: Context, alarm: AlarmEntity): String? {
+        if (alarm.reminderMode == ReminderMode.DISTANCE) {
+            val meters = alarm.reminderDistanceMeters
+            if (meters <= 0) return null
+            return context.getString(R.string.alarm_repeats_distance, meters)
+        }
         val minutes = alarm.reminderMinutes.filter { it > 0 }.distinct().sortedDescending()
         if (minutes.isEmpty()) return null
         return context.getString(

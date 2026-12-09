@@ -31,7 +31,12 @@ data class AlarmEntity(
     val isQuestEnabled: Boolean = false,
 
     // Репетативы в минутах до срабатывания (5, 3, 1 …)
+    // Предупреждение заранее: режим и значение.
+    val reminderMode: ReminderMode = ReminderMode.TIME,
+    /** Порог ETA в минутах (для режима TIME). */
     val reminderMinutes: List<Int> = emptyList(),
+    /** Порог расстояния в метрах (для режима DISTANCE). */
+    val reminderDistanceMeters: Int = 500,
 
     // Дни недели: 1 — понедельник, 7 — воскресенье; пусто — однократно
     val daysOfWeek: List<Int> = listOf(1, 2, 3, 4, 5, 6, 7),

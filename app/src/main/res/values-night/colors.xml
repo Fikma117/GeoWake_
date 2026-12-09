@@ -13,4 +13,6 @@
     <color name="outline">#FF2A2F36</color>
     <color name="error">#FFFF6B6B</color>
     <color name="on_error">#FF0E1013</color>
+
+    <color name="splash_background">#FF0E1013</color>
 </resources>

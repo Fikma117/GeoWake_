@@ -14,4 +14,7 @@
     <color name="outline">#FFE3E5E8</color>
     <color name="error">#FFD32F2F</color>
     <color name="on_error">#FFFFFFFF</color>
+
+    <!-- Фон системного splash-экрана: всегда тёмный, как само приложение -->
+    <color name="splash_background">#FF0E1013</color>
 </resources>

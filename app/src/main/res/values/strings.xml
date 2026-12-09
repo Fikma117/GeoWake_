@@ -123,6 +123,7 @@
     <string name="alarm_days_weekdays">Будни</string>
     <string name="alarm_days_weekends">Выходные</string>
     <string name="alarm_repeats">Заранее: за %1$s мин</string>
+    <string name="alarm_repeats_distance">Заранее: за %1$d м</string>
     <string name="alarm_type_alarm">Будильник</string>
     <string name="alarm_type_reminder">Напоминание</string>
     <string name="alarm_sound_standard">Стандартный</string>
@@ -191,4 +192,19 @@
 
     <!-- Результат выбора места -->
     <string name="main_selected_place">Выбрано место: %1$.6f, %2$.6f (радиус: %3$d м)</string>
+
+    <string name="editor_reminder_mode_title">Предупреждение о приближении</string>
+    <string name="editor_reminder_mode_time">По времени</string>
+    <string name="editor_reminder_mode_distance">По расстоянию</string>
+    <string name="editor_reminder_time_hint">За сколько минут</string>
+    <string name="editor_reminder_distance_hint">За сколько метров</string>
+    <string name="editor_reminder_time_help">Приложение оценит оставшееся время по вашей скорости движения (GPS). Если скорость пока неизвестна, используется средняя городская скорость.</string>
+    <string name="editor_reminder_distance_help">Уведомление придёт, когда вы окажетесь ближе указанного расстояния до точки.</string>
+    <string name="editor_radius_fallback_title">Резервный радиус зоны</string>
+    <string name="editor_radius_fallback_help">Если оценка по времени не сработает, будильник всё равно сработает при входе в эту зону.</string>
+
+    <string name="alarm_pre_eta_title">~%1$d мин до «%2$s»</string>
+    <string name="alarm_pre_eta_text">Порог предупреждения: %1$d мин. %2$s</string>
+    <string name="alarm_pre_distance_title">До «%2$s» осталось %1$d м</string>
+    <string name="alarm_pre_distance_text">Порог предупреждения: %1$d м. %2$s</string>
 </resources>

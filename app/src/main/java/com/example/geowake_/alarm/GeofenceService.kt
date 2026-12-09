@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import com.example.geowake_.App
 import com.geowake.data.entity.AlarmEntity
 import com.geowake.data.entity.ScheduleType
+import com.geowake.data.entity.ReminderMode
 import com.geowake.data.entity.TriggerType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -317,30 +318,104 @@ class GeofenceService : Service(), LocationListener {
      * Предупреждение «за N минут»: оцениваем, сколько метров осталось
      * до границы зоны при текущей скорости.
      */
+        /**
+     * Предупреждение о приближении: по ETA (в минутах) или по расстоянию.
+     * ETA считается по текущей скорости GPS; если скорость недоступна —
+     * по смещению между двумя последними точками; иначе берётся разумный
+     * городской fallback.
+     */
     private fun notifyApproach(alarm: AlarmEntity, distance: Float, location: Location) {
         if (alarm.triggerType != TriggerType.ENTER) return
-        val offsets = alarm.reminderMinutes.filter { it > 0 }.distinct()
-        if (offsets.isEmpty()) return
 
-        val speed = if (location.hasSpeed()) max(location.speed, MIN_SPEED_METERS_PER_SECOND)
-        else DEFAULT_SPEED_METERS_PER_SECOND
+        val outsideBy = distance - alarm.radius
+        if (outsideBy <= 0f) {
+            clearPreAlerts(alarm.id)
+            return
+        }
 
-        offsets.forEach { offset ->
-            val threshold = alarm.radius + speed * offset * 60f
-            val preKey = keyPre(alarm.id, offset)
-            val alreadyNotified = prefs.getBoolean(preKey, false)
+        when (alarm.reminderMode) {
+            ReminderMode.DISTANCE -> notifyApproachByDistance(alarm, outsideBy)
+            ReminderMode.TIME -> notifyApproachByEta(alarm, outsideBy, location)
+        }
+    }
 
-            if (distance <= threshold && distance > alarm.radius && !alreadyNotified) {
-                prefs.edit().putBoolean(preKey, true).apply()
-                AlarmNotifier.show(
-                    this,
-                    AlarmNotifier.preNotificationId(alarm.id, offset),
-                    AlarmNotifier.preAlertNotification(this, alarm, offset)
-                )
-            } else if (distance > threshold * 1.4f && alreadyNotified) {
-                prefs.edit().putBoolean(preKey, false).apply()
+    private fun notifyApproachByDistance(alarm: AlarmEntity, outsideBy: Float) {
+        val thresholdMeters = alarm.reminderDistanceMeters.coerceIn(100, 10000).toFloat()
+        val key = keyPre(alarm.id, thresholdMeters.toInt())
+        val alreadyNotified = prefs.getBoolean(key, false)
+
+        if (outsideBy <= thresholdMeters && !alreadyNotified) {
+            prefs.edit().putBoolean(key, true).apply()
+            AlarmNotifier.show(
+                this,
+                AlarmNotifier.preNotificationId(alarm.id, thresholdMeters.toInt()),
+                AlarmNotifier.preAlertNotificationByDistance(this, alarm, outsideBy, thresholdMeters.toInt())
+            )
+        } else if (outsideBy > thresholdMeters * 1.25f && alreadyNotified) {
+            prefs.edit().putBoolean(key, false).apply()
+        }
+    }
+
+    private fun notifyApproachByEta(alarm: AlarmEntity, outsideBy: Float, location: Location) {
+        val minutes = alarm.reminderMinutes.filter { it > 0 }.maxOrNull() ?: return
+        val speedMps = resolveSpeedMps(alarm.id, location)
+        val etaMinutes = outsideBy / (speedMps * 60f)
+        val key = keyPre(alarm.id, minutes)
+        val alreadyNotified = prefs.getBoolean(key, false)
+
+        if (etaMinutes <= minutes && !alreadyNotified) {
+            prefs.edit().putBoolean(key, true).apply()
+            AlarmNotifier.show(
+                this,
+                AlarmNotifier.preNotificationId(alarm.id, minutes),
+                AlarmNotifier.preAlertNotificationByEta(this, alarm, etaMinutes, minutes)
+            )
+        } else if (etaMinutes > minutes * 1.25f && alreadyNotified) {
+            // Пользователь отдалился/скорость изменилась — разрешаем новое предупреждение.
+            prefs.edit().putBoolean(key, false).apply()
+        }
+    }
+
+    /**
+     * Скорость в м/с: GPS -> оценка по перемещению -> последний известный fallback.
+     * Это даёт более честную ETA, чем фиксированная скорость.
+     */
+    private fun resolveSpeedMps(alarmId: Long, location: Location): Float {
+        val now = System.currentTimeMillis()
+        val lastLatKey = "last_lat_$alarmId"
+        val lastLonKey = "last_lon_$alarmId"
+        val lastTimeKey = "last_time_$alarmId"
+
+        val hasLast = prefs.contains(lastLatKey) && prefs.contains(lastLonKey) && prefs.contains(lastTimeKey)
+        val lastLat = prefs.getFloat(lastLatKey, 0f).toDouble()
+        val lastLon = prefs.getFloat(lastLonKey, 0f).toDouble()
+        val lastTime = prefs.getLong(lastTimeKey, 0L)
+
+        var derivedSpeed: Float? = null
+        if (hasLast && now > lastTime) {
+            val results = FloatArray(1)
+            Location.distanceBetween(lastLat, lastLon, location.latitude, location.longitude, results)
+            val dtSec = ((now - lastTime).coerceAtLeast(1L)) / 1000f
+            val moved = results[0]
+            // Игнорируем микродрожание GPS (< 15 м), чтобы ETA не скакала.
+            if (moved >= 15f) {
+                derivedSpeed = (moved / dtSec).coerceIn(0.5f, 45f)
             }
         }
+
+        prefs.edit()
+            .putFloat(lastLatKey, location.latitude.toFloat())
+            .putFloat(lastLonKey, location.longitude.toFloat())
+            .putLong(lastTimeKey, now)
+            .apply()
+
+        val gpsSpeed = if (location.hasSpeed() && location.speed >= 0.5f) {
+            location.speed.coerceIn(0.5f, 45f)
+        } else {
+            null
+        }
+
+        return gpsSpeed ?: derivedSpeed ?: DEFAULT_SPEED_METERS_PER_SECOND
     }
 
     private fun resetPreAlertsIfNeeded(alarmId: Long, distance: Float, radius: Int) {
@@ -411,7 +486,7 @@ class GeofenceService : Service(), LocationListener {
         private const val REFRESH_INTERVAL_MILLIS = 60_000L
         private const val TRIGGER_COOLDOWN_MILLIS = 5 * 60_000L
         private const val MIN_SPEED_METERS_PER_SECOND = 1.0f
-        private const val DEFAULT_SPEED_METERS_PER_SECOND = 1.4f
+        private const val DEFAULT_SPEED_METERS_PER_SECOND = 6.94f // ~25 км/ч, городской fallback
 
         /** Сбрасывает сохранённое состояние геозоны для будильника (внутри/снаружи, кулдаун, pre-alert). */
         fun clearAlarmState(context: Context, alarmId: Long) {

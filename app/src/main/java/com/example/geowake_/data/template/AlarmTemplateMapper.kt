@@ -3,6 +3,7 @@ package com.geowake.data.template
 import com.geowake.data.entity.AlarmEntity
 import com.geowake.data.entity.AlarmType
 import com.geowake.data.entity.AutoAction
+import com.geowake.data.entity.ReminderMode
 import com.geowake.data.entity.ScheduleType
 import com.geowake.data.entity.SoundMode
 import com.geowake.data.entity.TimeMode
@@ -29,7 +30,9 @@ object AlarmTemplateMapper {
         put("soundUri", alarm.soundUri ?: JSONObject.NULL)
         put("isVibrate", alarm.isVibrate)
         put("isQuestEnabled", alarm.isQuestEnabled)
+        put("reminderMode", alarm.reminderMode.name)
         put("reminderMinutes", JSONArray(alarm.reminderMinutes))
+        put("reminderDistanceMeters", alarm.reminderDistanceMeters)
         put("daysOfWeek", JSONArray(alarm.daysOfWeek))
         put("timeWindowStart", alarm.timeWindowStart ?: JSONObject.NULL)
         put("timeWindowEnd", alarm.timeWindowEnd ?: JSONObject.NULL)
@@ -63,7 +66,10 @@ object AlarmTemplateMapper {
                 soundUri = obj.nullableString("soundUri"),
                 isVibrate = obj.optBoolean("isVibrate", true),
                 isQuestEnabled = obj.optBoolean("isQuestEnabled", false),
+                reminderMode = obj.enumValue("reminderMode", ReminderMode.TIME),
                 reminderMinutes = obj.intList("reminderMinutes"),
+                reminderDistanceMeters = obj.optInt("reminderDistanceMeters", 500)
+                    .coerceIn(100, 10000),
                 // Пустой массив — это осознанное «однократно», а не отсутствие
                 // поля в старом шаблоне. Поэтому подставляем все дни только
                 // когда поля действительно нет.

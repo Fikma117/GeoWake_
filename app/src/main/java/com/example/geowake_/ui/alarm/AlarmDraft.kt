@@ -2,6 +2,7 @@ package com.example.geowake_.ui.alarm
 
 import com.geowake.data.entity.AlarmEntity
 import com.geowake.data.entity.AlarmType
+import com.geowake.data.entity.ReminderMode
 import com.geowake.data.entity.ScheduleType
 import com.geowake.data.entity.SoundMode
 import com.geowake.data.entity.TimeMode
@@ -28,7 +29,9 @@ data class AlarmDraft(
     val soundMode: SoundMode = SoundMode.STANDARD,
     val soundUri: String? = null,
     val isVibrate: Boolean = true,
-    val reminderMinutes: Set<Int> = setOf(5, 3),
+    val reminderMode: ReminderMode = ReminderMode.TIME,
+    val reminderMinutes: Set<Int> = setOf(5),
+    val reminderDistanceMeters: Int = 500,
     val snoozeMinutes: Int = 5,
     val windowStart: Int? = null,
     val windowEnd: Int? = null,
@@ -72,7 +75,9 @@ data class AlarmDraft(
             soundUri = soundUri,
             isVibrate = isVibrate,
             isQuestEnabled = type == AlarmType.ALARM && reminderMinutes.isNotEmpty(),
+            reminderMode = reminderMode,
             reminderMinutes = reminderMinutes.filter { it > 0 }.sortedDescending(),
+            reminderDistanceMeters = reminderDistanceMeters.coerceIn(100, 10000),
             daysOfWeek = dayList,
             timeWindowStart = windowStart,
             timeWindowEnd = windowEnd,
@@ -115,7 +120,9 @@ data class AlarmDraft(
                 soundMode = entity.soundMode,
                 soundUri = entity.soundUri,
                 isVibrate = entity.isVibrate,
+                reminderMode = entity.reminderMode,
                 reminderMinutes = entity.reminderMinutes.filter { it > 0 }.toSet(),
+                reminderDistanceMeters = entity.reminderDistanceMeters.coerceIn(100, 10000),
                 snoozeMinutes = entity.snoozeMinutes,
                 windowStart = entity.timeWindowStart,
                 windowEnd = entity.timeWindowEnd,
