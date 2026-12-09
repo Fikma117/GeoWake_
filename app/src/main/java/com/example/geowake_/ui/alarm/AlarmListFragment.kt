@@ -33,14 +33,49 @@ class AlarmListFragment : Fragment() {
     private val viewModel: AlarmListViewModel by viewModels()
     private var latestAlarms: List<AlarmEntity> = emptyList()
 
+    /**
+     * Оптимистичные состояния после тапа по тумблеру.
+     * Нужны, чтобы старое значение из Room (пока БД пишет) не "откатывало" switch.
+     */
+    private val pendingActive = mutableMapOf<Long, Boolean>()
+
     /** Проверяем разрешения один раз на загрузку списка, а не на каждое изменение. */
     private var permissionsChecked = false
 
-    private val adapter = AlarmAdapter(
-        onOpen = { alarm -> openEditor(alarm.id) },
-        onToggle = { alarm, active -> viewModel.setActive(alarm, active) },
-        onDelete = { alarm -> confirmDelete(alarm) }
-    )
+    private val adapter: AlarmAdapter by lazy {
+        AlarmAdapter(
+            onOpen = { alarm -> openEditor(alarm.id) },
+            onToggle = { alarm, active -> onToggleAlarm(alarm, active) },
+            onDelete = { alarm -> confirmDelete(alarm) }
+        )
+    }
+
+    private fun onToggleAlarm(alarm: AlarmEntity, active: Boolean) {
+        pendingActive[alarm.id] = active
+        applyList(latestAlarms)
+        viewModel.setActive(alarm, active)
+    }
+
+    /** Применяет список из БД, но не затирает только что переключённые тумблеры. */
+    private fun applyList(alarms: List<AlarmEntity>) {
+        // Когда Room подтвердил новое состояние — снимаем "замок".
+        pendingActive.entries.removeAll { (id, desired) ->
+            alarms.find { it.id == id }?.isActive == desired
+        }
+
+        latestAlarms = alarms.map { alarm ->
+            val desired = pendingActive[alarm.id]
+            if (desired != null && alarm.isActive != desired) {
+                alarm.copy(isActive = desired)
+            } else {
+                alarm
+            }
+        }
+
+        adapter.submitList(latestAlarms)
+        binding.emptyState.isVisible = latestAlarms.isEmpty()
+        binding.alarmList.isVisible = latestAlarms.isNotEmpty()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -75,10 +110,7 @@ class AlarmListFragment : Fragment() {
         }
 
         viewModel.alarms.observe(viewLifecycleOwner) { alarms ->
-            latestAlarms = alarms
-            adapter.submitList(alarms)
-            binding.emptyState.isVisible = alarms.isEmpty()
-            binding.alarmList.isVisible = alarms.isNotEmpty()
+            applyList(alarms)
             // Первый onResume может сработать раньше, чем LiveData отдаст
             // список из Room. Поэтому проверяем разрешения и здесь — но только
             // для первой порции данных, чтобы не дёргать систему при каждом тумблере.
@@ -228,6 +260,7 @@ class AlarmListFragment : Fragment() {
     override fun onDestroyView() {
         binding.alarmList.adapter = null
         permissionsChecked = false
+        pendingActive.clear()
         _binding = null
         super.onDestroyView()
     }

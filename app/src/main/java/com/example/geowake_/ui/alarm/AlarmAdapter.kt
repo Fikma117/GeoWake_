@@ -69,10 +69,18 @@ class AlarmAdapter(
             binding.nextText.setTextColor(if (alarm.isActive) activeColor else inactiveColor)
 
             binding.accentBar.alpha = if (alarm.isActive) 1f else 0.25f
+
+            // Снимаем слушатель перед программной установкой, чтобы она не считалась тапом.
             binding.activeSwitch.setOnCheckedChangeListener(null)
             binding.activeSwitch.isChecked = alarm.isActive
+            binding.activeSwitch.jumpDrawablesToCurrentState()
+
             binding.activeSwitch.setOnCheckedChangeListener { _, isChecked ->
-                onToggle(alarm, isChecked)
+                val pos = bindingAdapterPosition
+                if (pos == RecyclerView.NO_POSITION) return@setOnCheckedChangeListener
+                val current = getItem(pos)
+                if (isChecked == current.isActive) return@setOnCheckedChangeListener
+                onToggle(current, isChecked)
             }
 
             binding.root.setOnClickListener { onOpen(alarm) }

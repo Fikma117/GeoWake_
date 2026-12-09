@@ -264,9 +264,26 @@ class AlarmEditorFragment : Fragment() {
         }
 
         val labels = soundModes.map { AlarmTextFormatter.soundLabel(requireContext(), it) }
-        binding.soundModeDropdown.setAdapter(
-            ArrayAdapter(requireContext(), android.R.layout.simple_list_item_1, labels)
-        )
+        // ArrayAdapter по умолчанию фильтрует по введённому тексту: после setText("Стандартный")
+        // в списке остаётся только он. Для выпадающего выбора фильтрация не нужна.
+        val soundAdapter = object : ArrayAdapter<String>(
+            requireContext(),
+            android.R.layout.simple_list_item_1,
+            labels
+        ) {
+            override fun getFilter(): android.widget.Filter = object : android.widget.Filter() {
+                override fun performFiltering(constraint: CharSequence?): FilterResults =
+                    FilterResults().apply {
+                        values = labels
+                        count = labels.size
+                    }
+
+                override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
+                    notifyDataSetChanged()
+                }
+            }
+        }
+        binding.soundModeDropdown.setAdapter(soundAdapter)
         binding.soundModeDropdown.setOnItemClickListener { _, _, position, _ ->
             soundModes.getOrNull(position)?.let { mode ->
                 viewModel.update { it.copy(soundMode = mode) }

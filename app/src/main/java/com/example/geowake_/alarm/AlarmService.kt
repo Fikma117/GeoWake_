@@ -93,7 +93,25 @@ class AlarmService : Service() {
         soundPlayer?.stop()
         AlarmNotifier.cancel(this, AlarmContract.NOTIFICATION_ID_RINGING)
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+
+        val id = currentAlarmId
+        if (id == 0L) {
+            stopSelf()
+            return
+        }
+
+        // Одноразовый будильник после остановки должен остаться выключенным,
+        // даже если деактивация в ресивере не успела выполниться.
+        scope.launch {
+            runCatching {
+                val app = application as App
+                val alarm = app.alarmRepository.getById(id) ?: return@runCatching
+                if (AlarmTimeCalculator.isOneTime(alarm) && alarm.isActive) {
+                    app.alarmRepository.update(alarm.copy(isActive = false))
+                }
+            }
+            stopSelf()
+        }
     }
 
     private fun handleSnooze(intent: Intent) {
