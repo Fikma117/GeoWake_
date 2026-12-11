@@ -42,6 +42,7 @@ object AlarmTemplateMapper {
         put("relativeMinutes", alarm.relativeMinutes ?: JSONObject.NULL)
         put("triggerAtMillis", alarm.triggerAtMillis ?: JSONObject.NULL)
         put("snoozeMinutes", alarm.snoozeMinutes)
+        put("deleteAfterTrigger", alarm.deleteAfterTrigger)
         put("createdAt", alarm.createdAt)
         put("isActive", alarm.isActive)
         put("isChildMode", alarm.isChildMode)
@@ -86,6 +87,7 @@ object AlarmTemplateMapper {
                 relativeMinutes = obj.nullableInt("relativeMinutes"),
                 triggerAtMillis = obj.nullableLong("triggerAtMillis"),
                 snoozeMinutes = obj.optInt("snoozeMinutes", 5).coerceIn(1, 60),
+                deleteAfterTrigger = obj.optBoolean("deleteAfterTrigger", false),
                 createdAt = System.currentTimeMillis(),
                 isActive = true,
                 isChildMode = obj.optBoolean("isChildMode", false),

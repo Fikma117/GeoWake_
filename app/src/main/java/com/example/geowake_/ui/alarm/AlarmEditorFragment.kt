@@ -296,6 +296,11 @@ class AlarmEditorFragment : Fragment() {
             if (rendering) return@setOnCheckedChangeListener
             viewModel.update { it.copy(isVibrate = checked) }
         }
+
+        binding.deleteAfterTriggerSwitch.setOnCheckedChangeListener { _, checked ->
+            if (rendering) return@setOnCheckedChangeListener
+            viewModel.update { it.copy(deleteAfterTrigger = checked) }
+        }
     }
 
     private fun setupReminder() {
@@ -495,6 +500,9 @@ class AlarmEditorFragment : Fragment() {
             if (binding.vibrateSwitch.isChecked != draft.isVibrate) {
                 binding.vibrateSwitch.isChecked = draft.isVibrate
             }
+            if (binding.deleteAfterTriggerSwitch.isChecked != draft.deleteAfterTrigger) {
+                binding.deleteAfterTriggerSwitch.isChecked = draft.deleteAfterTrigger
+            }
 
             val reminderMode = draft.reminderMode
         binding.reminderModeGroup.check(
@@ -543,6 +551,7 @@ class AlarmEditorFragment : Fragment() {
             previous.type != current.type ||
             previous.soundMode != current.soundMode ||
             previous.isVibrate != current.isVibrate ||
+            previous.deleteAfterTrigger != current.deleteAfterTrigger ||
             previous.reminderMode != current.reminderMode ||
             previous.reminderMinutes != current.reminderMinutes ||
             previous.reminderDistanceMeters != current.reminderDistanceMeters ||

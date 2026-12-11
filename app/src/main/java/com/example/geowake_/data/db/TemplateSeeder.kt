@@ -148,9 +148,11 @@ internal object TemplateSeeder {
         put("relativeMinutes", JSONObject.NULL)
         put("triggerAtMillis", JSONObject.NULL)
         put("snoozeMinutes", 5)
+        put("deleteAfterTrigger", false)
         put("isActive", true)
         put("isChildMode", false)
         put("parentPhone", JSONObject.NULL)
         put("autoAction", autoAction.name)
     }.toString()
 }
+

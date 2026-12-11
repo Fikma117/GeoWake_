@@ -22,6 +22,7 @@ class AlarmRingingActivity : AppCompatActivity() {
     private lateinit var binding: ActivityAlarmRingingBinding
     private var alarmId: Long = 0L
     private var snoozeMinutes: Int = 5
+    private var gpsWarning: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,13 +33,17 @@ class AlarmRingingActivity : AppCompatActivity() {
         disableBack()
 
         alarmId = intent.getLongExtra(AlarmContract.EXTRA_ALARM_ID, 0L)
+        gpsWarning = intent.getBooleanExtra(AlarmContract.EXTRA_GPS_WARNING, false)
         val title = intent.getStringExtra(AlarmContract.EXTRA_TITLE) ?: getString(R.string.ringing_title)
         val text = intent.getStringExtra(AlarmContract.EXTRA_TEXT)
         val place = intent.getStringExtra(AlarmContract.EXTRA_PLACE)
 
         binding.ringingTime.text = AlarmTextFormatter.formatTime(System.currentTimeMillis())
         binding.ringingTitle.text = title
-        binding.ringingDescription.text = text.orEmpty()
+        binding.ringingDescription.text = when {
+            gpsWarning -> getString(R.string.alarm_gps_weak_text)
+            else -> text.orEmpty()
+        }
         binding.snoozeButton.text = getString(R.string.ringing_snooze, snoozeMinutes)
         showPlace(place)
 
@@ -88,7 +93,11 @@ class AlarmRingingActivity : AppCompatActivity() {
             // Экран мог открыться по showIntent из AlarmClockInfo, где
             // передаётся только id. Подтягиваем остальные данные из базы.
             binding.ringingTitle.text = alarm.title
-            binding.ringingDescription.text = alarm.description.orEmpty()
+            binding.ringingDescription.text = if (gpsWarning) {
+                getString(R.string.alarm_gps_weak_text)
+            } else {
+                alarm.description.orEmpty()
+            }
             // Для временного будильника показываем время, для геозоны — место.
             showPlace(
                 if (alarm.scheduleType == ScheduleType.TIME) {

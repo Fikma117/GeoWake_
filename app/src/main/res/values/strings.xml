@@ -94,6 +94,9 @@
     <string name="editor_window_off">Весь день</string>
     <string name="editor_headphones_note">Если подключены наушники, звук пойдёт в них. Без наушников используется громкий поток будильника.</string>
     <string name="editor_delete">Удалить будильник</string>
+    <string name="editor_delete_after_trigger">Удалить после срабатывания</string>
+    <string name="alarm_gps_weak_title">Слабый сигнал GPS</string>
+    <string name="alarm_gps_weak_text">Сигнал GPS слабый, будильник может не сработать вовремя.</string>
     <string name="editor_place_required">Выберите место на карте или найдите адрес</string>
     <string name="editor_title_required">Введите название</string>
     <string name="editor_relative_required">Укажите количество минут</string>
@@ -198,7 +201,7 @@
     <string name="editor_reminder_mode_distance">По расстоянию</string>
     <string name="editor_reminder_time_hint">За сколько минут</string>
     <string name="editor_reminder_distance_hint">За сколько метров</string>
-    <string name="editor_reminder_time_help">Приложение оценит оставшееся время по вашей скорости движения (GPS). Если скорость пока неизвестна, используется средняя городская скорость.</string>
+    <string name="editor_reminder_time_help">Будильник сработает заранее, когда по GPS станет понятно, что до границы зоны осталось примерно столько минут. Если скорость неизвестна, сработает резервный радиус.</string>
     <string name="editor_reminder_distance_help">Уведомление придёт, когда вы окажетесь ближе указанного расстояния до точки.</string>
     <string name="editor_radius_fallback_title">Резервный радиус зоны</string>
     <string name="editor_radius_fallback_help">Если оценка по времени не сработает, будильник всё равно сработает при входе в эту зону.</string>
@@ -208,3 +211,4 @@
     <string name="alarm_pre_distance_title">До «%2$s» осталось %1$d м</string>
     <string name="alarm_pre_distance_text">Порог предупреждения: %1$d м. %2$s</string>
 </resources>
+

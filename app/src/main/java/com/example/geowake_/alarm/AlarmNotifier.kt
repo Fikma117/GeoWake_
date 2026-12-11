@@ -66,10 +66,11 @@ object AlarmNotifier {
     fun ringingNotification(
         context: Context,
         alarm: AlarmEntity,
-        offsetMinutes: Int
+        offsetMinutes: Int,
+        gpsWarning: Boolean = false
     ): android.app.Notification {
         // Текст нужен и в contentText, и в bigText — собираем его один раз.
-        val text = ringingText(context, alarm, offsetMinutes)
+        val text = ringingText(context, alarm, offsetMinutes, gpsWarning)
         return NotificationCompat.Builder(context, AlarmContract.NOTIFICATION_CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_notification_alarm)
             .setContentTitle(alarm.title)
@@ -167,7 +168,13 @@ object AlarmNotifier {
     fun preNotificationId(alarmId: Long, offsetMinutes: Int): Int =
         AlarmContract.NOTIFICATION_ID_PRE_BASE + ((alarmId * 100 + offsetMinutes) and 0xFFFF).toInt()
 
-    private fun ringingText(context: Context, alarm: AlarmEntity, offsetMinutes: Int): String {
+    private fun ringingText(
+        context: Context,
+        alarm: AlarmEntity,
+        offsetMinutes: Int,
+        gpsWarning: Boolean = false
+    ): String {
+        if (gpsWarning) return context.getString(R.string.alarm_gps_weak_text)
         if (offsetMinutes > 0) {
             return context.getString(R.string.alarm_pre_title, offsetMinutes, alarm.title)
         }

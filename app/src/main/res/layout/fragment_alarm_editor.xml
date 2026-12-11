@@ -845,6 +845,13 @@
                         android:layout_marginTop="6dp"
                         android:text="@string/editor_vibrate" />
 
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/deleteAfterTriggerSwitch"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/editor_delete_after_trigger" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -930,3 +937,4 @@
     </androidx.core.widget.NestedScrollView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
+

@@ -38,7 +38,7 @@ class AlarmService : Service() {
         }
 
         when (intent.action) {
-            AlarmContract.ACTION_STOP -> handleStop()
+            AlarmContract.ACTION_STOP -> handleStop(intent)
             AlarmContract.ACTION_SNOOZE -> handleSnooze(intent)
             else -> handleTrigger(intent)
         }
@@ -49,12 +49,13 @@ class AlarmService : Service() {
         val alarmId = intent.getLongExtra(AlarmContract.EXTRA_ALARM_ID, 0L)
         val offset = intent.getIntExtra(AlarmContract.EXTRA_OFFSET_MINUTES, 0)
         val title = intent.getStringExtra(AlarmContract.EXTRA_TITLE) ?: "Будильник"
+        val gpsWarning = intent.getBooleanExtra(AlarmContract.EXTRA_GPS_WARNING, false)
         currentAlarmId = alarmId
 
         val placeholder = AlarmLauncher.placeholder(alarmId, title, null, offset)
         startForeground(
             AlarmContract.NOTIFICATION_ID_RINGING,
-            AlarmNotifier.ringingNotification(this, placeholder, offset)
+            AlarmNotifier.ringingNotification(this, placeholder, offset, gpsWarning)
         )
 
         scope.launch {
@@ -69,12 +70,12 @@ class AlarmService : Service() {
             AlarmNotifier.show(
                 this@AlarmService,
                 AlarmContract.NOTIFICATION_ID_RINGING,
-                AlarmNotifier.ringingNotification(this@AlarmService, alarm, offset)
+                AlarmNotifier.ringingNotification(this@AlarmService, alarm, offset, gpsWarning)
             )
             soundPlayer?.play(alarm)
             // Дублируем показ экрана звонка напрямую: так будильник
             // открывается даже без разрешения на full-screen intent.
-            AlarmLauncher.openRingingScreen(this@AlarmService, alarm)
+            AlarmLauncher.openRingingScreen(this@AlarmService, alarm, gpsWarning)
             scheduleAutoStop()
         }
     }
@@ -87,27 +88,50 @@ class AlarmService : Service() {
         handler.postDelayed(runnable, AUTO_STOP_MILLIS)
     }
 
-    private fun handleStop() {
+    private fun handleStop(intent: Intent? = null) {
         stopRunnable?.let { handler.removeCallbacks(it) }
         stopRunnable = null
         soundPlayer?.stop()
         AlarmNotifier.cancel(this, AlarmContract.NOTIFICATION_ID_RINGING)
         stopForeground(STOP_FOREGROUND_REMOVE)
 
-        val id = currentAlarmId
+        val id = intent?.getLongExtra(AlarmContract.EXTRA_ALARM_ID, 0L)?.takeIf { it != 0L }
+            ?: currentAlarmId
         if (id == 0L) {
             stopSelf()
             return
         }
 
-        // Одноразовый будильник после остановки должен остаться выключенным,
-        // даже если деактивация в ресивере не успела выполниться.
         scope.launch {
             runCatching {
                 val app = application as App
                 val alarm = app.alarmRepository.getById(id) ?: return@runCatching
-                if (AlarmTimeCalculator.isOneTime(alarm) && alarm.isActive) {
+                if (alarm.deleteAfterTrigger) {
+                    app.alarmScheduler.cancel(alarm)
+                    app.alarmRepository.deleteById(alarm.id)
+                    if (alarm.scheduleType == com.geowake.data.entity.ScheduleType.GEO) {
+                        GeofenceService.clearAlarmState(this@AlarmService, alarm.id)
+                        GeofenceService.sync(
+                            this@AlarmService,
+                            app.alarmRepository.getActiveOnce().any { it.scheduleType == com.geowake.data.entity.ScheduleType.GEO }
+                        )
+                    }
+                    return@runCatching
+                }
+                // После реального звонка одноразовые/гео-будильники выключаем,
+                // чтобы они не оставались "активными" в списке.
+                val shouldDeactivate = AlarmTimeCalculator.isOneTime(alarm) ||
+                    alarm.scheduleType == com.geowake.data.entity.ScheduleType.GEO
+                if (shouldDeactivate && alarm.isActive) {
                     app.alarmRepository.update(alarm.copy(isActive = false))
+                    if (alarm.scheduleType == com.geowake.data.entity.ScheduleType.GEO) {
+                        GeofenceService.sync(
+                            this@AlarmService,
+                            app.alarmRepository.getActiveOnce().any { it.scheduleType == com.geowake.data.entity.ScheduleType.GEO }
+                        )
+                    } else {
+                        app.alarmScheduler.rescheduleAll()
+                    }
                 }
             }
             stopSelf()

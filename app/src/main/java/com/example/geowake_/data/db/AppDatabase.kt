@@ -24,7 +24,7 @@ import com.geowake.data.entity.TriggerLogEntity
         TemplateEntity::class,
         TriggerLogEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -51,7 +51,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(SeedCallback)
                 .build()
     }
@@ -77,6 +77,13 @@ private val MIGRATION_1_2 = Migration(1, 2) { db ->
 private val MIGRATION_2_3 = Migration(2, 3) { db ->
     db.execSQL("ALTER TABLE alarms ADD COLUMN reminderMode TEXT NOT NULL DEFAULT 'TIME'")
     db.execSQL("ALTER TABLE alarms ADD COLUMN reminderDistanceMeters INTEGER NOT NULL DEFAULT 500")
+}
+
+/**
+ * Версия 4: флаг «удалить после срабатывания».
+ */
+private val MIGRATION_3_4 = Migration(3, 4) { db ->
+    db.execSQL("ALTER TABLE alarms ADD COLUMN deleteAfterTrigger INTEGER NOT NULL DEFAULT 0")
 }
 
 /**

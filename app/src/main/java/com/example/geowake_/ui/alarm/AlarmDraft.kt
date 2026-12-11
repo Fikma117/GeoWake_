@@ -33,6 +33,7 @@ data class AlarmDraft(
     val reminderMinutes: Set<Int> = setOf(5),
     val reminderDistanceMeters: Int = 500,
     val snoozeMinutes: Int = 5,
+    val deleteAfterTrigger: Boolean = false,
     val windowStart: Int? = null,
     val windowEnd: Int? = null,
     val isActive: Boolean = true,
@@ -87,6 +88,7 @@ data class AlarmDraft(
             relativeMinutes = relative,
             triggerAtMillis = triggerAt,
             snoozeMinutes = snoozeMinutes.coerceIn(1, 60),
+            deleteAfterTrigger = deleteAfterTrigger,
             createdAt = if (createdAt > 0) createdAt else now,
             isActive = isActive
         )
@@ -124,6 +126,7 @@ data class AlarmDraft(
                 reminderMinutes = entity.reminderMinutes.filter { it > 0 }.toSet(),
                 reminderDistanceMeters = entity.reminderDistanceMeters.coerceIn(100, 10000),
                 snoozeMinutes = entity.snoozeMinutes,
+                deleteAfterTrigger = entity.deleteAfterTrigger,
                 windowStart = entity.timeWindowStart,
                 windowEnd = entity.timeWindowEnd,
                 isActive = entity.isActive,

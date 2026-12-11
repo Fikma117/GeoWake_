@@ -64,6 +64,9 @@ data class AlarmEntity(
     /** Через сколько минут отложить повторно. */
     val snoozeMinutes: Int = 5,
 
+    /** Удалить будильник сразу после срабатывания. */
+    val deleteAfterTrigger: Boolean = false,
+
     /** Когда будильник был создан — для расчёта относительного времени. */
     val createdAt: Long = System.currentTimeMillis(),
 
