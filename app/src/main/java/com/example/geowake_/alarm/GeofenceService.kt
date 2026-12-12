@@ -53,6 +53,8 @@ class GeofenceService : Service(), LocationListener {
     private var serviceStartedAt: Long = 0L
     private var lastGoodFixAt: Long = 0L
     private var gpsLossFired: Boolean = false
+    /** Когда пользователь выключил геолокацию; 0 — локация включена. */
+    private var locationDisabledAt: Long = 0L
 
     /** Переиспользуемые буферы: distanceBetween не создаёт массив на каждый вызов. */
     private val distanceBuffer = FloatArray(1)
@@ -83,6 +85,9 @@ class GeofenceService : Service(), LocationListener {
             handler.postDelayed(this, GPS_WATCHDOG_INTERVAL_MILLIS)
         }
     }
+
+    /** Повторная проверка после выключения геолокации. */
+    private val locationOffCheckRunnable = Runnable { checkGpsLoss() }
 
     override fun onCreate() {
         super.onCreate()
@@ -124,6 +129,11 @@ class GeofenceService : Service(), LocationListener {
         handler.postDelayed(refreshRunnable, REFRESH_INTERVAL_MILLIS)
         handler.removeCallbacks(gpsWatchdogRunnable)
         handler.postDelayed(gpsWatchdogRunnable, GPS_WATCHDOG_INTERVAL_MILLIS)
+        // Если геолокация уже выключена, не ждём первого тика watchdog'а:
+        // сразу запоминаем момент выключения и сработаем после короткой паузы.
+        if (!isLocationEnabled()) {
+            checkGpsLoss()
+        }
         return START_STICKY
     }
 
@@ -140,6 +150,9 @@ class GeofenceService : Service(), LocationListener {
             if (alarms.isEmpty()) {
                 stopSelf()
             } else {
+                // Геолокацию могли выключить до того, как список загрузился.
+                if (!isLocationEnabled()) checkGpsLoss()
+
                 // Новый будильник мог появиться, пока сервис уже работал:
                 // сразу проверяем его по последней известной точке.
                 lastLocation?.let { location ->
@@ -523,13 +536,46 @@ class GeofenceService : Service(), LocationListener {
     private fun checkGpsLoss(now: Long = System.currentTimeMillis()) {
         if (alarms.isEmpty() || gpsLossFired) return
 
-        val sinceStart = now - serviceStartedAt
-        val sinceGoodFix = if (lastGoodFixAt == 0L) Long.MAX_VALUE else now - lastGoodFixAt
-        val lost = (lastGoodFixAt == 0L && sinceStart >= GPS_LOSS_GRACE_MILLIS) ||
-            (lastGoodFixAt != 0L && sinceGoodFix >= GPS_LOSS_TIMEOUT_MILLIS)
+        val locationEnabled = isLocationEnabled()
+        if (!locationEnabled) {
+            if (locationDisabledAt == 0L) {
+                // Выключение геолокации — явный признак потери сигнала.
+                // Не ждём обычные две минуты: подтверждаем короткой паузой,
+                // чтобы случайное переключение не разбудило пользователя.
+                locationDisabledAt = now
+                handler.removeCallbacks(locationOffCheckRunnable)
+                handler.postDelayed(
+                    locationOffCheckRunnable,
+                    GpsLossPolicy.LOCATION_OFF_CONFIRM_MILLIS
+                )
+                Log.i(TAG, "Геолокация выключена — жду подтверждения")
+                return
+            }
+            if (now - locationDisabledAt < GpsLossPolicy.LOCATION_OFF_CONFIRM_MILLIS) return
+        } else {
+            locationDisabledAt = 0L
+        }
+
+        val lost = GpsLossPolicy.shouldReport(
+            now = now,
+            locationEnabled = locationEnabled,
+            locationDisabledAt = locationDisabledAt,
+            serviceStartedAt = serviceStartedAt,
+            lastGoodFixAt = lastGoodFixAt
+        )
         if (!lost) return
 
         gpsLossFired = true
+        val sinceGoodFix = if (lastGoodFixAt == 0L) {
+            "хороших фиксов ещё не было"
+        } else {
+            "с последнего хорошего фикса ${now - lastGoodFixAt} мс"
+        }
+        Log.i(
+            TAG,
+            "Потеря сигнала геолокации: locationEnabled=$locationEnabled, " +
+                "с начала работы ${now - serviceStartedAt} мс, $sinceGoodFix"
+        )
         // Сигнал потерян — срабатываем сразу, чтобы не пропустить будильник молча.
         // Учитываем дни/окно активности и тип перехода: ENTER срабатывает, пока
         // неизвестно, что пользователь уже внутри, EXIT — только если последний
@@ -550,6 +596,7 @@ class GeofenceService : Service(), LocationListener {
             val lastTriggered = prefs.getLong(cooldownKey, 0L)
             if (now - lastTriggered <= TRIGGER_COOLDOWN_MILLIS) return@forEach
             prefs.edit().putLong(cooldownKey, now).apply()
+            Log.i(TAG, "Запуск будильника ${alarm.id} из-за потери GPS")
             AlarmLauncher.trigger(this, alarm, gpsWarning = true)
             clearPreAlerts(alarm.id)
         }
@@ -630,10 +677,22 @@ class GeofenceService : Service(), LocationListener {
     override fun onProviderEnabled(provider: String) {
         // Новый провайдер появился — дадим шанс получить нормальный фикс.
         gpsLossFired = false
+        locationDisabledAt = 0L
+        handler.removeCallbacks(locationOffCheckRunnable)
     }
 
     override fun onProviderDisabled(provider: String) {
         handler.post { checkGpsLoss() }
+    }
+
+    /** Включён ли главный переключатель геолокации. */
+    private fun isLocationEnabled(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return locationManager.isLocationEnabled
+        }
+        @Suppress("DEPRECATION")
+        return locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+            locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
     }
 
     private fun keyInside(id: Long) = "inside_$id"
@@ -649,9 +708,7 @@ class GeofenceService : Service(), LocationListener {
         private const val LOCATION_MIN_DISTANCE_METERS = 10f
         private const val REFRESH_INTERVAL_MILLIS = 60_000L
         private const val TRIGGER_COOLDOWN_MILLIS = 5 * 60_000L
-        private const val GPS_WATCHDOG_INTERVAL_MILLIS = 30_000L
-        private const val GPS_LOSS_GRACE_MILLIS = 90_000L
-        private const val GPS_LOSS_TIMEOUT_MILLIS = 120_000L
+        private const val GPS_WATCHDOG_INTERVAL_MILLIS = 15_000L
         private const val GOOD_ACCURACY_METERS = 150f
         private const val MAX_FIX_AGE_MILLIS = 60_000L
 

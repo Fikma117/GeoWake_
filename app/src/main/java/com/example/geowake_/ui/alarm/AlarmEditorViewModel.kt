@@ -7,6 +7,8 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.example.geowake_.App
 import com.example.geowake_.R
+import com.example.geowake_.alarm.GeofenceService
+import com.geowake.data.entity.AlarmEntity
 import com.geowake.data.entity.ScheduleType
 import com.geowake.data.entity.TimeMode
 import com.geowake.data.entity.TemplateEntity
@@ -83,6 +85,9 @@ class AlarmEditorViewModel(application: Application) : AndroidViewModel(applicat
             } else {
                 val old = repository.getById(entity.id)
                 repository.update(entity)
+                // Старое состояние зоны (внутри/снаружи) может быть уже
+                // неверным после смены места, радиуса или включения будильника.
+                if (old != null) resetGeoStateIfNeeded(old, entity)
                 scheduler.applyChange(old, entity)
                 _result.value = EditorResult.Saved(entity.id)
             }
@@ -96,6 +101,7 @@ class AlarmEditorViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             val entity = repository.getById(draft.id)
             if (entity != null) {
+                GeofenceService.clearAlarmState(app, entity.id)
                 repository.delete(entity)
                 scheduler.applyChange(entity, null)
             }
@@ -123,6 +129,26 @@ class AlarmEditorViewModel(application: Application) : AndroidViewModel(applicat
 
     fun buildEntityForPreview(): com.geowake.data.entity.AlarmEntity =
         (_draft.value ?: AlarmDraft()).toEntity()
+
+    /**
+     * Сбрасывает запомненное положение относительно зоны, если правка могла
+     * сделать его неверным. Иначе после смены места старый флаг «внутри»
+     * не даст будильнику сработать или, наоборот, вызовет ложный звонок.
+     */
+    private fun resetGeoStateIfNeeded(old: AlarmEntity, new: AlarmEntity) {
+        if (old.scheduleType != ScheduleType.GEO && new.scheduleType != ScheduleType.GEO) {
+            return
+        }
+        val geoChanged = old.isActive != new.isActive ||
+            old.scheduleType != new.scheduleType ||
+            old.triggerType != new.triggerType ||
+            old.lat != new.lat ||
+            old.lon != new.lon ||
+            old.radius != new.radius
+        if (geoChanged) {
+            GeofenceService.clearAlarmState(app, new.id)
+        }
+    }
 
     private fun validate(draft: AlarmDraft): Int = when {
         draft.title.isBlank() -> R.string.editor_title_required

@@ -56,6 +56,7 @@ class AlarmListViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun delete(alarm: AlarmEntity) {
         viewModelScope.launch {
+            com.example.geowake_.alarm.GeofenceService.clearAlarmState(app, alarm.id)
             repository.delete(alarm)
             scheduler.applyChange(alarm, null)
         }
