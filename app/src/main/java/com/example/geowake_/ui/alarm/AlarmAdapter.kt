@@ -2,6 +2,7 @@ package com.example.geowake_.ui.alarm
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.CompoundButton
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -40,7 +41,30 @@ class AlarmAdapter(
         private val activeColor = context.getColor(R.color.accent)
         private val inactiveColor = context.getColor(R.color.text_secondary)
 
+        /** Текущий элемент: click-слушатели создаются один раз, а не при каждом bind. */
+        private var boundAlarm: AlarmEntity? = null
+
+        /**
+         * Слушатель тоже создаётся один раз. Позицию берём на момент тапа,
+         * потому что после обновления списка ViewHolder может быть переиспользован.
+         */
+        private val toggleListener = CompoundButton.OnCheckedChangeListener { _, isChecked ->
+            val pos = bindingAdapterPosition
+            if (pos != RecyclerView.NO_POSITION) {
+                val current = getItem(pos)
+                if (isChecked != current.isActive) {
+                    onToggle(current, isChecked)
+                }
+            }
+        }
+
+        init {
+            binding.root.setOnClickListener { boundAlarm?.let(onOpen) }
+            binding.deleteButton.setOnClickListener { boundAlarm?.let(onDelete) }
+        }
+
         fun bind(alarm: AlarmEntity) {
+            boundAlarm = alarm
             binding.titleText.text = alarm.title
 
             val schedule = AlarmTextFormatter.timeLabel(context, alarm)
@@ -74,17 +98,7 @@ class AlarmAdapter(
             binding.activeSwitch.setOnCheckedChangeListener(null)
             binding.activeSwitch.isChecked = alarm.isActive
             binding.activeSwitch.jumpDrawablesToCurrentState()
-
-            binding.activeSwitch.setOnCheckedChangeListener { _, isChecked ->
-                val pos = bindingAdapterPosition
-                if (pos == RecyclerView.NO_POSITION) return@setOnCheckedChangeListener
-                val current = getItem(pos)
-                if (isChecked == current.isActive) return@setOnCheckedChangeListener
-                onToggle(current, isChecked)
-            }
-
-            binding.root.setOnClickListener { onOpen(alarm) }
-            binding.deleteButton.setOnClickListener { onDelete(alarm) }
+            binding.activeSwitch.setOnCheckedChangeListener(toggleListener)
         }
     }
 

@@ -76,11 +76,14 @@ class AlarmEditorViewModel(application: Application) : AndroidViewModel(applicat
             val entity = draft.toEntity(now)
             if (entity.id == 0L) {
                 val id = repository.insert(entity)
-                scheduler.rescheduleAll()
+                // До вставки у сущности не было id: подставляем его, чтобы
+                // запланировать PendingIntent именно для новой записи.
+                scheduler.applyChange(null, entity.copy(id = id))
                 _result.value = EditorResult.Saved(id)
             } else {
+                val old = repository.getById(entity.id)
                 repository.update(entity)
-                scheduler.rescheduleAll()
+                scheduler.applyChange(old, entity)
                 _result.value = EditorResult.Saved(entity.id)
             }
         }
@@ -93,10 +96,9 @@ class AlarmEditorViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             val entity = repository.getById(draft.id)
             if (entity != null) {
-                scheduler.cancel(entity)
                 repository.delete(entity)
+                scheduler.applyChange(entity, null)
             }
-            scheduler.rescheduleAll()
             _result.value = EditorResult.Deleted
         }
     }

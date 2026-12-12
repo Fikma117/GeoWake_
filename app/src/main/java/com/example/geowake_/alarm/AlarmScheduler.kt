@@ -22,14 +22,42 @@ class AlarmScheduler(
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
     suspend fun rescheduleAll() {
+        val now = System.currentTimeMillis()
         val alarms = repository.getAllOnce()
+
+        // Просроченный relative-будильник (например, после перезагрузки) уже
+        // не может сработать. Выключаем его в БД, иначе он навсегда останется
+        // «активным», хотя AlarmManager для него ничего не запланирует.
+        val expired = alarms.filter {
+            it.isActive && AlarmTimeCalculator.isExpiredRelative(it, now)
+        }
+        expired.forEach { repository.update(it.copy(isActive = false)) }
+        val expiredIds = expired.mapTo(HashSet()) { it.id }
+
         // Активные отменяет сам schedule(), поэтому здесь только выключенные:
         // вдвое меньше операций с PendingIntent при каждом сохранении.
-        alarms.filter { !it.isActive }.forEach { cancel(it) }
-        alarms.filter { it.isActive }.forEach { schedule(it) }
+        alarms.filter { !it.isActive || it.id in expiredIds }.forEach { cancel(it) }
+        alarms.filter { it.isActive && it.id !in expiredIds }.forEach { schedule(it) }
 
-        val hasGeo = alarms.any { it.isActive && it.scheduleType == ScheduleType.GEO }
+        val hasGeo = alarms.any {
+            it.isActive && it.id !in expiredIds && it.scheduleType == ScheduleType.GEO
+        }
         GeofenceService.sync(context, hasGeo)
+    }
+
+    /**
+     * Перепланирует только один изменённый будильник, не перечитывая и не
+     * перенастраивая весь список. Старое состояние нужно, чтобы отменить
+     * прежние PendingIntent (например, при смене GEO -> TIME) и вовремя
+     * синхронизировать сервис геозон.
+     */
+    suspend fun applyChange(old: AlarmEntity?, new: AlarmEntity?) {
+        old?.let { cancel(it) }
+        if (new != null && new.isActive) schedule(new)
+
+        if (old?.scheduleType == ScheduleType.GEO || new?.scheduleType == ScheduleType.GEO) {
+            syncGeofences()
+        }
     }
 
     /**
@@ -37,8 +65,7 @@ class AlarmScheduler(
      * когда менять время остальных будильников в AlarmManager не требуется.
      */
     suspend fun syncGeofences() {
-        val hasGeo = repository.getActiveOnce().any { it.scheduleType == ScheduleType.GEO }
-        GeofenceService.sync(context, hasGeo)
+        GeofenceService.sync(context, repository.hasActiveOfType(ScheduleType.GEO))
     }
 
     fun schedule(alarm: AlarmEntity) {

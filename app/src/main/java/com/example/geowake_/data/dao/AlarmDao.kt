@@ -8,6 +8,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.geowake.data.entity.AlarmEntity
+import com.geowake.data.entity.ScheduleType
 
 @Dao
 interface AlarmDao {
@@ -27,9 +28,13 @@ interface AlarmDao {
     @Query("SELECT * FROM alarms ORDER BY id ASC")
     suspend fun getAllOnce(): List<AlarmEntity>
 
-    /** Только активные будильники — для геозон и перепланирования. */
-    @Query("SELECT * FROM alarms WHERE isActive = 1")
-    suspend fun getActiveOnce(): List<AlarmEntity>
+    /** Активные будильники указанного типа — без чтения и разбора лишних строк. */
+    @Query("SELECT * FROM alarms WHERE isActive = 1 AND scheduleType = :type ORDER BY id ASC")
+    suspend fun getActiveByTypeOnce(type: ScheduleType): List<AlarmEntity>
+
+    /** Количество активных будильников типа — для лёгкой проверки наличия. */
+    @Query("SELECT COUNT(*) FROM alarms WHERE isActive = 1 AND scheduleType = :type")
+    suspend fun countActiveByType(type: ScheduleType): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(alarm: AlarmEntity): Long

@@ -60,7 +60,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 if (alarm.deleteAfterTrigger) {
                     // Удаление делаем в AlarmService при остановке/авто-остановке,
                     // чтобы не удалить запись раньше, чем экран/звук её прочитают.
-                    AlarmScheduler(context, repository).cancel(alarm)
+                    app.alarmScheduler.cancel(alarm)
                     if (alarm.scheduleType == ScheduleType.GEO) {
                         GeofenceService.clearAlarmState(context, alarm.id)
                     }
@@ -71,7 +71,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     if (AlarmTimeCalculator.isOneTime(alarm)) {
                         repository.update(alarm.copy(isActive = false))
                     } else {
-                        AlarmScheduler(context, repository).schedule(alarm)
+                        app.alarmScheduler.schedule(alarm)
                     }
                 }
             } catch (e: Exception) {

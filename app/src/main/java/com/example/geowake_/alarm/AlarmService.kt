@@ -7,6 +7,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.util.Log
 import com.example.geowake_.App
+import com.geowake.data.entity.ScheduleType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -109,28 +110,23 @@ class AlarmService : Service() {
                 if (alarm.deleteAfterTrigger) {
                     app.alarmScheduler.cancel(alarm)
                     app.alarmRepository.deleteById(alarm.id)
-                    if (alarm.scheduleType == com.geowake.data.entity.ScheduleType.GEO) {
+                    if (alarm.scheduleType == ScheduleType.GEO) {
                         GeofenceService.clearAlarmState(this@AlarmService, alarm.id)
-                        GeofenceService.sync(
-                            this@AlarmService,
-                            app.alarmRepository.getActiveOnce().any { it.scheduleType == com.geowake.data.entity.ScheduleType.GEO }
-                        )
+                        app.alarmScheduler.syncGeofences()
                     }
                     return@runCatching
                 }
                 // После реального звонка одноразовые/гео-будильники выключаем,
                 // чтобы они не оставались "активными" в списке.
                 val shouldDeactivate = AlarmTimeCalculator.isOneTime(alarm) ||
-                    alarm.scheduleType == com.geowake.data.entity.ScheduleType.GEO
+                    alarm.scheduleType == ScheduleType.GEO
                 if (shouldDeactivate && alarm.isActive) {
                     app.alarmRepository.update(alarm.copy(isActive = false))
-                    if (alarm.scheduleType == com.geowake.data.entity.ScheduleType.GEO) {
-                        GeofenceService.sync(
-                            this@AlarmService,
-                            app.alarmRepository.getActiveOnce().any { it.scheduleType == com.geowake.data.entity.ScheduleType.GEO }
-                        )
+                    if (alarm.scheduleType == ScheduleType.GEO) {
+                        app.alarmScheduler.syncGeofences()
                     } else {
-                        app.alarmScheduler.rescheduleAll()
+                        // Одноразовый будильник уже отзвенел — перепланировать нечего.
+                        app.alarmScheduler.cancel(alarm)
                     }
                 }
             }
@@ -146,10 +142,10 @@ class AlarmService : Service() {
         }
 
         scope.launch {
-            val repository = (application as App).alarmRepository
-            val alarm = repository.getById(alarmId)
+            val app = application as App
+            val alarm = app.alarmRepository.getById(alarmId)
             if (alarm != null) {
-                AlarmScheduler(this@AlarmService, repository).snooze(alarm)
+                app.alarmScheduler.snooze(alarm)
             }
             soundPlayer?.stop()
             AlarmNotifier.cancel(this@AlarmService, AlarmContract.NOTIFICATION_ID_RINGING)

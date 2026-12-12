@@ -71,6 +71,8 @@ object AlarmNotifier {
     ): android.app.Notification {
         // Текст нужен и в contentText, и в bigText — собираем его один раз.
         val text = ringingText(context, alarm, offsetMinutes, gpsWarning)
+        // Один и тот же PendingIntent для тапа и full-screen intent.
+        val activityIntent = ringingActivityIntent(context, alarm)
         return NotificationCompat.Builder(context, AlarmContract.NOTIFICATION_CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_notification_alarm)
             .setContentTitle(alarm.title)
@@ -82,8 +84,8 @@ object AlarmNotifier {
             .setOngoing(true)
             .setAutoCancel(false)
             .setSound(null)
-            .setContentIntent(ringingActivityIntent(context, alarm))
-            .setFullScreenIntent(ringingActivityIntent(context, alarm), true)
+            .setContentIntent(activityIntent)
+            .setFullScreenIntent(activityIntent, true)
             .addAction(
                 R.drawable.ic_notification_stop,
                 context.getString(R.string.alarm_stop),

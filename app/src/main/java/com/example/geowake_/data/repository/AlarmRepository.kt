@@ -3,6 +3,7 @@ package com.geowake.data.repository
 import androidx.lifecycle.LiveData
 import com.geowake.data.dao.AlarmDao
 import com.geowake.data.entity.AlarmEntity
+import com.geowake.data.entity.ScheduleType
 
 /**
  * Репозиторий будильников. ViewModel'и работают только с ним,
@@ -20,7 +21,11 @@ class AlarmRepository(private val alarmDao: AlarmDao) {
 
     suspend fun getAllOnce(): List<AlarmEntity> = alarmDao.getAllOnce()
 
-    suspend fun getActiveOnce(): List<AlarmEntity> = alarmDao.getActiveOnce()
+    suspend fun getActiveByTypeOnce(type: ScheduleType): List<AlarmEntity> =
+        alarmDao.getActiveByTypeOnce(type)
+
+    suspend fun hasActiveOfType(type: ScheduleType): Boolean =
+        alarmDao.countActiveByType(type) > 0
 
     suspend fun insert(alarm: AlarmEntity): Long = alarmDao.insert(alarm)
 

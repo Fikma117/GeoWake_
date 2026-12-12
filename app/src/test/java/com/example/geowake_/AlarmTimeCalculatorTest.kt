@@ -84,6 +84,48 @@ class AlarmTimeCalculatorTest {
     }
 
     @Test
+    fun `expired relative alarm is detected after reboot`() {
+        val now = millis(LocalDateTime.of(2026, 12, 7, 9, 0, 0))
+        val expired = AlarmEntity(
+            title = "Тест",
+            scheduleType = ScheduleType.TIME,
+            timeMode = TimeMode.RELATIVE,
+            triggerAtMillis = now - 1
+        )
+
+        assertTrue(AlarmTimeCalculator.isExpiredRelative(expired, now))
+        // Ровно текущий момент тоже просрочен: nextTriggerAt требует строго > now.
+        assertTrue(AlarmTimeCalculator.isExpiredRelative(expired.copy(triggerAtMillis = now), now))
+        assertFalse(
+            AlarmTimeCalculator.isExpiredRelative(expired.copy(triggerAtMillis = now + 1), now)
+        )
+    }
+
+    @Test
+    fun `only relative alarms with a past timestamp count as expired`() {
+        val now = millis(LocalDateTime.of(2026, 12, 7, 9, 0, 0))
+
+        assertFalse(AlarmTimeCalculator.isExpiredRelative(nextTimeAlarm(8 * 60), now))
+        assertFalse(
+            AlarmTimeCalculator.isExpiredRelative(
+                AlarmEntity(title = "Тест", scheduleType = ScheduleType.GEO),
+                now
+            )
+        )
+        assertFalse(
+            AlarmTimeCalculator.isExpiredRelative(
+                AlarmEntity(
+                    title = "Тест",
+                    scheduleType = ScheduleType.TIME,
+                    timeMode = TimeMode.RELATIVE,
+                    triggerAtMillis = null
+                ),
+                now
+            )
+        )
+    }
+
+    @Test
     fun `geo alarm has no scheduled time`() {
         assertNull(
             AlarmTimeCalculator.nextTriggerAt(

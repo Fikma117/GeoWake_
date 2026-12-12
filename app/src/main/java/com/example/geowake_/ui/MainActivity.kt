@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.commit
+import com.example.geowake_.App
 import com.example.geowake_.R
 import com.example.geowake_.databinding.ActivityMainBinding
 import com.example.geowake_.ui.alarm.AlarmListFragment
@@ -30,6 +31,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val app = application as App
+        // Карта инициализируется только при открытии UI, а не в фоновых
+        // процессах будильника/геозон. Повторные вызовы безопасны.
+        app.ensureMapKitInitialized()
+        // Восстанавливаем AlarmManager только при обычном запуске UI,
+        // а не при каждом старте фонового сервиса или повороте экрана.
+        if (savedInstanceState == null) {
+            app.rescheduleAlarmsAsync()
+        }
         enableEdgeToEdge()
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)

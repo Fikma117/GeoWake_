@@ -28,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executor
+import kotlin.math.abs
 
 /**
  * Следит за геозонами, пока приложение в фоне.
@@ -131,8 +132,7 @@ class GeofenceService : Service(), LocationListener {
         refreshJob?.cancel()
         refreshJob = scope.launch {
             val repository = (application as App).alarmRepository
-            alarms = repository.getActiveOnce()
-                .filter { it.scheduleType == ScheduleType.GEO }
+            alarms = repository.getActiveByTypeOnce(ScheduleType.GEO)
 
             pruneCaches()
 
@@ -295,8 +295,16 @@ class GeofenceService : Service(), LocationListener {
     override fun onLocationChanged(location: Location) {
         // Отбрасываем устаревшие фиксы, пришедшие после более свежих.
         if (location.time < (lastLocation?.time ?: Long.MIN_VALUE)) return
-        lastLocation = location
+
         val now = System.currentTimeMillis()
+        // lastKnownLocation может быть старым (например, после перезагрузки).
+        // По такому фиксу нельзя судить о текущем положении и переходах зоны.
+        if (now - location.time > MAX_FIX_AGE_MILLIS) {
+            if (!gpsLossFired) checkGpsLoss(now)
+            return
+        }
+
+        lastLocation = location
 
         val accuracy = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE
         if (accuracy <= GOOD_ACCURACY_METERS) {
@@ -315,6 +323,8 @@ class GeofenceService : Service(), LocationListener {
     }
 
     private fun evaluateAlarm(alarm: AlarmEntity, location: Location, now: Long) {
+        // Старый фикс не отражает текущее положение — переход не фиксируем.
+        if (now - location.time > MAX_FIX_AGE_MILLIS) return
         if (!AlarmTimeCalculator.isDayAllowed(alarm, now)) return
         if (!AlarmTimeCalculator.isInTimeWindow(alarm, now)) return
 
@@ -327,6 +337,12 @@ class GeofenceService : Service(), LocationListener {
         )
         val distance = distanceBuffer[0]
         val inside = distance <= alarm.radius
+
+        // Если граница зоны попадает в погрешность GPS, вход/выход не фиксируем:
+        // один неточный фикс иначе может дать ложное срабатывание.
+        // Фикс без accuracy тоже считаем непригодным для смены состояния.
+        val accuracy = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE
+        if (abs(distance - alarm.radius) <= accuracy) return
         val insideKey = keyInside(alarm.id)
 
         // Первое измерение запоминает состояние. Если будильник создан,
@@ -515,17 +531,27 @@ class GeofenceService : Service(), LocationListener {
 
         gpsLossFired = true
         // Сигнал потерян — срабатываем сразу, чтобы не пропустить будильник молча.
+        // Учитываем дни/окно активности и тип перехода: ENTER срабатывает, пока
+        // неизвестно, что пользователь уже внутри, EXIT — только если последний
+        // известный фикс был внутри зоны (иначе выход уже случился).
         val snapshot = alarms.toList()
         snapshot.forEach { alarm ->
+            if (!AlarmTimeCalculator.isDayAllowed(alarm, now)) return@forEach
+            if (!AlarmTimeCalculator.isInTimeWindow(alarm, now)) return@forEach
+
+            val wasInside = prefs.getBoolean(keyInside(alarm.id), false)
+            val missedTransition = when (alarm.triggerType) {
+                TriggerType.ENTER -> !wasInside
+                TriggerType.EXIT -> wasInside
+            }
+            if (!missedTransition) return@forEach
+
             val cooldownKey = keyTriggered(alarm.id)
             val lastTriggered = prefs.getLong(cooldownKey, 0L)
             if (now - lastTriggered <= TRIGGER_COOLDOWN_MILLIS) return@forEach
             prefs.edit().putLong(cooldownKey, now).apply()
             AlarmLauncher.trigger(this, alarm, gpsWarning = true)
             clearPreAlerts(alarm.id)
-            if (alarm.deleteAfterTrigger) {
-                clearAlarmState(applicationContext, alarm.id)
-            }
         }
     }
 
@@ -627,6 +653,7 @@ class GeofenceService : Service(), LocationListener {
         private const val GPS_LOSS_GRACE_MILLIS = 90_000L
         private const val GPS_LOSS_TIMEOUT_MILLIS = 120_000L
         private const val GOOD_ACCURACY_METERS = 150f
+        private const val MAX_FIX_AGE_MILLIS = 60_000L
 
         /** Сбрасывает сохранённое состояние геозоны для будильника (внутри/снаружи, кулдаун, pre-alert). */
         fun clearAlarmState(context: Context, alarmId: Long) {

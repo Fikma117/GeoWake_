@@ -52,6 +52,18 @@ object AlarmTimeCalculator {
         alarm.scheduleType == ScheduleType.TIME &&
             (alarm.timeMode == TimeMode.RELATIVE || alarm.daysOfWeek.isEmpty())
 
+    /**
+     * Просроченный relative-будильник: его абсолютное время уже прошло,
+     * поэтому [nextTriggerAt] вернёт null и будильник никогда не сработает.
+     * Нужен после перезагрузки, чтобы не оставлять такую запись активной.
+     */
+    fun isExpiredRelative(alarm: AlarmEntity, now: Long = System.currentTimeMillis()): Boolean {
+        if (alarm.scheduleType != ScheduleType.TIME) return false
+        if (alarm.timeMode != TimeMode.RELATIVE) return false
+        val at = alarm.triggerAtMillis ?: return false
+        return at <= now
+    }
+
     /** Попадает ли текущий момент в разрешённые дни недели. */
     fun isDayAllowed(alarm: AlarmEntity, now: Long = System.currentTimeMillis()): Boolean {
         if (alarm.daysOfWeek.isEmpty()) return true

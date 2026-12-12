@@ -59,16 +59,24 @@ class AlarmListFragment : Fragment() {
     /** Применяет список из БД, но не затирает только что переключённые тумблеры. */
     private fun applyList(alarms: List<AlarmEntity>) {
         // Когда Room подтвердил новое состояние — снимаем "замок".
-        pendingActive.entries.removeAll { (id, desired) ->
-            alarms.find { it.id == id }?.isActive == desired
+        if (pendingActive.isNotEmpty()) {
+            val byId = alarms.associateBy { it.id }
+            pendingActive.entries.removeAll { (id, desired) ->
+                byId[id]?.isActive == desired
+            }
         }
 
-        latestAlarms = alarms.map { alarm ->
-            val desired = pendingActive[alarm.id]
-            if (desired != null && alarm.isActive != desired) {
-                alarm.copy(isActive = desired)
-            } else {
-                alarm
+        // Если оптимистичных состояний нет, отдаём список без копирования.
+        latestAlarms = if (pendingActive.isEmpty()) {
+            alarms
+        } else {
+            alarms.map { alarm ->
+                val desired = pendingActive[alarm.id]
+                if (desired != null && alarm.isActive != desired) {
+                    alarm.copy(isActive = desired)
+                } else {
+                    alarm
+                }
             }
         }
 

@@ -140,7 +140,7 @@ class MapFragment : Fragment() {
             return
         }
 
-        // MapKit уже инициализирован в App.onCreate()
+        // MapKit инициализируется лениво при входе в UI (App.ensureMapKitInitialized).
         setupMap()
         setupUI()
         observeViewModel()

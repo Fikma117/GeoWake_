@@ -16,8 +16,9 @@ import kotlinx.coroutines.launch
 /**
  * Точка входа приложения.
  *
- * Здесь инициализируется MapKit и создаются синглтоны слоя данных,
- * которые далее используются ViewModel'ями через [alarmRepository].
+ * Здесь создаются синглтоны слоя данных, которые далее используются
+ * ViewModel'ями через [alarmRepository]. MapKit инициализируется лениво —
+ * только когда пользователь открывает UI.
  */
 class App : Application() {
 
@@ -37,6 +38,35 @@ class App : Application() {
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    @Volatile
+    private var mapKitInitialized = false
+
+    /**
+     * MapKit нужен только экранам карты и поиска. Инициализируем его лениво:
+     * фоновые процессы (звонок будильника, геозоны) не должны загружать тяжёлые
+     * нативные библиотеки карты при каждом холодном старте.
+     */
+    fun ensureMapKitInitialized() {
+        if (mapKitInitialized) return
+        synchronized(this) {
+            if (mapKitInitialized) return
+            MapKitFactory.setApiKey(BuildConfig.MAPKIT_API_KEY)
+            MapKitFactory.initialize(this)
+            mapKitInitialized = true
+        }
+    }
+
+    /**
+     * Восстанавливает будильники в AlarmManager при открытии UI
+     * (например, после force-stop). В фоновых процессах звонка и геозон
+     * полный перепланировщик не нужен: там важна скорость старта.
+     */
+    fun rescheduleAlarmsAsync() {
+        applicationScope.launch {
+            runCatching { alarmScheduler.rescheduleAll() }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
 
@@ -44,14 +74,6 @@ class App : Application() {
         // (AppCompatDelegate.MODE_NIGHT_NO) без изменения разметки.
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
 
-        // MapKit должен быть инициализирован до создания первой карты.
-        // Ключ приходит из local.properties через BuildConfig.
-        MapKitFactory.setApiKey(BuildConfig.MAPKIT_API_KEY)
-        MapKitFactory.initialize(this)
-
         AlarmNotifier.createChannels(this)
-        applicationScope.launch {
-            runCatching { alarmScheduler.rescheduleAll() }
-        }
     }
 }
